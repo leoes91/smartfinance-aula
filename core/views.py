@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal, InvalidOperation
 
 from django.db.models import Sum
@@ -86,15 +87,40 @@ def dashboard(request):
         .order_by("categoria__nome", "descricao")
     )
 
+    receitas_labels = [
+        item["categoria__nome"] or "Sem categoria"
+        for item in receitas_por_categoria
+    ]
+
+    receitas_valores = [
+        float(item["total"])
+        for item in receitas_por_categoria
+    ]
+
+    despesas_labels = [
+        item["categoria__nome"] or "Sem categoria"
+        for item in despesas_por_categoria
+    ]
+
+    despesas_valores = [
+        float(item["total"])
+        for item in despesas_por_categoria
+    ]
+
     contexto = {
         "total_receitas": total_receitas,
         "total_despesas": total_despesas,
         "saldo_atual": saldo_atual,
         "receitas_por_categoria": receitas_por_categoria,
         "despesas_por_categoria": despesas_por_categoria,
+        "receitas_labels": json.dumps(receitas_labels),
+        "receitas_valores": json.dumps(receitas_valores),
+        "despesas_labels": json.dumps(despesas_labels),
+        "despesas_valores": json.dumps(despesas_valores),
     }
 
     return render(request, "core/dashboard.html", contexto)
+
 
 def listar_movimentacoes(request):
     movimentacoes = Movimentacao.objects.all().order_by("-data", "-id")

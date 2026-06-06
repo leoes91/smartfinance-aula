@@ -4,6 +4,8 @@
 {% block title %}Dashboard | SmartFinance AI{% endblock %}
 
 {% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 <h2 class="mb-4">Dashboard Financeiro</h2>
 
 <div class="row g-3">
@@ -30,6 +32,28 @@
             <div class="card-body">
                 <h5>Saldo Atual</h5>
                 <p class="fs-3 text-primary">{{ saldo_atual|moeda_br }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<hr class="my-4">
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h4 class="mb-3">Gráfico de Receitas</h4>
+                <canvas id="graficoReceitas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h4 class="mb-3">Gráfico de Despesas</h4>
+                <canvas id="graficoDespesas"></canvas>
             </div>
         </div>
     </div>
@@ -102,5 +126,39 @@
         </div>
     </div>
 </div>
+
+<script>
+const receitasLabels = {{ receitas_labels|safe }};
+const receitasValores = {{ receitas_valores|safe }};
+
+new Chart(
+    document.getElementById("graficoReceitas"),
+    {
+        type: "pie",
+        data: {
+            labels: receitasLabels,
+            datasets: [{
+                data: receitasValores
+            }]
+        }
+    }
+);
+
+const despesasLabels = {{ despesas_labels|safe }};
+const despesasValores = {{ despesas_valores|safe }};
+
+new Chart(
+    document.getElementById("graficoDespesas"),
+    {
+        type: "pie",
+        data: {
+            labels: despesasLabels,
+            datasets: [{
+                data: despesasValores
+            }]
+        }
+    }
+);
+</script>
 
 {% endblock %}
