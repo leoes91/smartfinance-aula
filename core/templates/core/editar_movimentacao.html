@@ -23,10 +23,15 @@
             </div>
 
             <div class="mb-3">
-                <label class="form-label">Tipo</label>
-                <select name="tipo" class="form-select" required>
-                    <option value="receita" {% if movimentacao.tipo == "receita" %}selected{% endif %}>Receita</option>
-                    <option value="despesa" {% if movimentacao.tipo == "despesa" %}selected{% endif %}>Despesa</option>
+                <label class="form-label">Categoria</label>
+                <select name="categoria" class="form-select" required>
+                    <option value="">Selecione uma categoria</option>
+
+                    {% for categoria in categorias %}
+                        <option value="{{ categoria.id }}" {% if movimentacao.categoria and movimentacao.categoria.id == categoria.id %}selected{% endif %}>
+                            {{ categoria.nome }}
+                        </option>
+                    {% endfor %}
                 </select>
             </div>
 

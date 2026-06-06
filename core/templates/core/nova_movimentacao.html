@@ -22,12 +22,17 @@
                 <input type="text" name="descricao" class="form-control" required>
             </div>
 
+            
             <div class="mb-3">
-                <label class="form-label">Tipo</label>
-                <select name="tipo" class="form-select" required>
-                    <option value="">Selecione</option>
-                    <option value="receita">Receita</option>
-                    <option value="despesa">Despesa</option>
+                <label class="form-label">Categoria</label>
+                <select name="categoria" class="form-select">
+                    <option value="">Sem categoria</option>
+
+                    {% for categoria in categorias %}
+                        <option value="{{ categoria.id }}">
+                            {{ categoria.nome }}
+                        </option>
+                    {% endfor %}
                 </select>
             </div>
 

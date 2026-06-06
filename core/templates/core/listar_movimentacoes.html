@@ -21,6 +21,7 @@
                         <th>Data</th>
                         <th>Descrição</th>
                         <th>Tipo</th>
+                        <th>Categoria</th>
                         <th>Valor</th>
                         <th>Ações</th>
                     </tr>
@@ -31,7 +32,14 @@
                             <td>{{ item.data|date:"d/m/Y" }}</td>
                             <td>{{ item.descricao }}</td>
                             <td>{{ item.get_tipo_display }}</td>
-                            <td>{{ item.valor|moeda_br }}</td>
+<td>
+    {% if item.categoria %}
+        {{ item.categoria.nome }}
+    {% else %}
+        Sem categoria
+    {% endif %}
+</td>
+<td>{{ item.valor|moeda_br }}</td>
                             <td>
                                 <a href="{% url 'editar_movimentacao' item.id %}" class="btn btn-sm btn-warning">
     Editar

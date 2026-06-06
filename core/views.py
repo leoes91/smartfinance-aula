@@ -1,5 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from .models import Movimentacao
+from .models import Movimentacao, Categoria
 from decimal import Decimal, InvalidOperation
 
 
@@ -67,16 +67,20 @@ def listar_movimentacoes(request):
     return render(request, "core/listar_movimentacoes.html", contexto)
 def nova_movimentacao(request):
     erro = None
+    categorias = Categoria.objects.all().order_by("tipo", "nome")
 
     if request.method == "POST":
         try:
             descricao = request.POST.get("descricao")
-            tipo = request.POST.get("tipo")
+            categoria_id = request.POST.get("categoria")
+            categoria = get_object_or_404(Categoria, id=categoria_id)
+            tipo = categoria.tipo
             valor = converter_valor_brasileiro(request.POST.get("valor"))
 
             Movimentacao.objects.create(
                 descricao=descricao,
                 tipo=tipo,
+                categoria=categoria,
                 valor=valor,
             )
 
@@ -87,17 +91,23 @@ def nova_movimentacao(request):
 
     contexto = {
         "erro": erro,
+        "categorias": categorias,
     }
 
     return render(request, "core/nova_movimentacao.html", contexto)
 def editar_movimentacao(request, movimentacao_id):
     movimentacao = get_object_or_404(Movimentacao, id=movimentacao_id)
+    categorias = Categoria.objects.all().order_by("tipo", "nome")
     erro = None
 
     if request.method == "POST":
         try:
+            categoria_id = request.POST.get("categoria")
+            categoria = get_object_or_404(Categoria, id=categoria_id)
+
             movimentacao.descricao = request.POST.get("descricao")
-            movimentacao.tipo = request.POST.get("tipo")
+            movimentacao.tipo = categoria.tipo
+            movimentacao.categoria = categoria
             movimentacao.valor = converter_valor_brasileiro(request.POST.get("valor"))
             movimentacao.save()
 
@@ -108,18 +118,27 @@ def editar_movimentacao(request, movimentacao_id):
 
     contexto = {
         "movimentacao": movimentacao,
+        "categorias": categorias,
         "erro": erro,
     }
 
     return render(request, "core/editar_movimentacao.html", contexto)
 def converter_valor_brasileiro(valor):
     if valor is None:
-        return None
+        raise ValueError("Valor inválido")
 
     valor = valor.strip()
+
+    if not valor:
+        raise ValueError("Valor inválido")
+
     valor = valor.replace(".", "")
     valor = valor.replace(",", ".")
 
+    try:
+        return Decimal(valor)
+    except InvalidOperation:
+        raise ValueError("Valor inválido")
 def excluir_movimentacao(request, movimentacao_id):
     movimentacao = get_object_or_404(Movimentacao, id=movimentacao_id)
 
@@ -132,8 +151,3 @@ def excluir_movimentacao(request, movimentacao_id):
     }
 
     return render(request, "core/excluir_movimentacao.html", contexto)
-
-    try:
-        return Decimal(valor)
-    except InvalidOperation:
-        raise ValueError("Valor inválido")
