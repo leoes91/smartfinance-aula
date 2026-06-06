@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load formatadores %}
+
+{% block title %}Excluir Movimentação | SmartFinance AI{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Excluir Movimentação</h2>
+
+<div class="card shadow-sm border-danger">
+    <div class="card-body">
+        <div class="alert alert-warning">
+            Tem certeza que deseja excluir esta movimentação?
+        </div>
+
+        <p><strong>Descrição:</strong> {{ movimentacao.descricao }}</p>
+        <p><strong>Tipo:</strong> {{ movimentacao.get_tipo_display }}</p>
+        <p><strong>Valor:</strong> {{ movimentacao.valor|moeda_br }}</p>
+        <p><strong>Data:</strong> {{ movimentacao.data|date:"d/m/Y" }}</p>
+
+        <form method="post">
+            {% csrf_token %}
+
+            <button type="submit" class="btn btn-danger">
+                Sim, excluir
+            </button>
+
+            <a href="{% url 'listar_movimentacoes' %}" class="btn btn-secondary">
+                Cancelar
+            </a>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -34,8 +34,12 @@
                             <td>{{ item.valor|moeda_br }}</td>
                             <td>
                                 <a href="{% url 'editar_movimentacao' item.id %}" class="btn btn-sm btn-warning">
-                                    Editar
-                                </a>
+    Editar
+</a>
+
+<a href="{% url 'excluir_movimentacao' item.id %}" class="btn btn-sm btn-danger">
+    Excluir
+</a>
                             </td>
                         </tr>
                     {% endfor %}

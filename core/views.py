@@ -120,6 +120,19 @@ def converter_valor_brasileiro(valor):
     valor = valor.replace(".", "")
     valor = valor.replace(",", ".")
 
+def excluir_movimentacao(request, movimentacao_id):
+    movimentacao = get_object_or_404(Movimentacao, id=movimentacao_id)
+
+    if request.method == "POST":
+        movimentacao.delete()
+        return redirect("listar_movimentacoes")
+
+    contexto = {
+        "movimentacao": movimentacao,
+    }
+
+    return render(request, "core/excluir_movimentacao.html", contexto)
+
     try:
         return Decimal(valor)
     except InvalidOperation:
