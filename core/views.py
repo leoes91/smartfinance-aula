@@ -1,4 +1,4 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from .models import Movimentacao
 
 
@@ -89,3 +89,25 @@ def nova_movimentacao(request):
     }
 
     return render(request, "core/nova_movimentacao.html", contexto)
+def editar_movimentacao(request, movimentacao_id):
+    movimentacao = get_object_or_404(Movimentacao, id=movimentacao_id)
+    erro = None
+
+    if request.method == "POST":
+        try:
+            movimentacao.descricao = request.POST.get("descricao")
+            movimentacao.tipo = request.POST.get("tipo")
+            movimentacao.valor = request.POST.get("valor")
+            movimentacao.save()
+
+            return redirect("listar_movimentacoes")
+
+        except ValueError:
+            erro = "Valor inválido. Informe um número válido."
+
+    contexto = {
+        "movimentacao": movimentacao,
+        "erro": erro,
+    }
+
+    return render(request, "core/editar_movimentacao.html", contexto)

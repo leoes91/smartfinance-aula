@@ -7,4 +7,5 @@ urlpatterns = [
     path("calcular/", views.calcular_financas, name="calcular_financas"),
     path("movimentacoes/", views.listar_movimentacoes, name="listar_movimentacoes"),
     path("nova-movimentacao/", views.nova_movimentacao, name="nova_movimentacao"),
+    path("movimentacoes/<int:movimentacao_id>/editar/", views.editar_movimentacao, name="editar_movimentacao"),
 ]
