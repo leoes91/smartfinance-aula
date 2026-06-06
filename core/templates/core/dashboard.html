@@ -10,7 +10,7 @@
         <div class="card shadow-sm">
             <div class="card-body">
                 <h5>Total de Receitas</h5>
-                <p class="fs-3 text-success">R$ 0,00</p>
+                <p class="fs-3 text-success">R$ {{ total_receitas|floatformat:2 }}</p>
             </div>
         </div>
     </div>
@@ -19,7 +19,7 @@
         <div class="card shadow-sm">
             <div class="card-body">
                 <h5>Total de Despesas</h5>
-                <p class="fs-3 text-danger">R$ 0,00</p>
+                <p class="fs-3 text-danger">R$ {{ total_despesas|floatformat:2 }}</p>
             </div>
         </div>
     </div>
@@ -28,7 +28,7 @@
         <div class="card shadow-sm">
             <div class="card-body">
                 <h5>Saldo Atual</h5>
-                <p class="fs-3 text-primary">R$ 0,00</p>
+                <p class="fs-3 text-primary">R$ {{ saldo_atual|floatformat:2 }}</p>
             </div>
         </div>
     </div>

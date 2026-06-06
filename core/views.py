@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from .models import Movimentacao
 
 
 def home(request):
@@ -40,4 +41,17 @@ def calcular_financas(request):
 
 
 def dashboard(request):
-    return render(request, "core/dashboard.html")
+    receitas = Movimentacao.objects.filter(tipo="receita")
+    despesas = Movimentacao.objects.filter(tipo="despesa")
+
+    total_receitas = sum(item.valor for item in receitas)
+    total_despesas = sum(item.valor for item in despesas)
+    saldo_atual = total_receitas - total_despesas
+
+    contexto = {
+        "total_receitas": total_receitas,
+        "total_despesas": total_despesas,
+        "saldo_atual": saldo_atual,
+    }
+
+    return render(request, "core/dashboard.html", contexto)
