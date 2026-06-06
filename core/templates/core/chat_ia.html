@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% load formatadores %}
+
+{% block title %}Chat IA | SmartFinance AI{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Chat IA Financeiro</h2>
+
+    <a href="{% url 'assistente_ia' %}" class="btn btn-secondary">
+        Ver análise completa
+    </a>
+</div>
+
+<div class="alert alert-info">
+    Este chat ainda é local e baseado nas suas movimentações cadastradas.
+    Nenhum dado financeiro é enviado para serviços externos nesta etapa.
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6>Receitas</h6>
+                <p class="fs-5 text-success mb-0">{{ resumo.total_receitas|moeda_br }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6>Despesas</h6>
+                <p class="fs-5 text-danger mb-0">{{ resumo.total_despesas|moeda_br }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6>Saldo</h6>
+                <p class="fs-5 text-primary mb-0">{{ resumo.saldo|moeda_br }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6>Movimentações</h6>
+                <p class="fs-5 mb-0">{{ resumo.total_movimentacoes }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Período</label>
+                    <select name="periodo" class="form-select">
+                        <option value="mes_atual" {% if periodo == "mes_atual" %}selected{% endif %}>
+                            Mês atual
+                        </option>
+
+                        <option value="ultimos_3_meses" {% if periodo == "ultimos_3_meses" %}selected{% endif %}>
+                            Últimos 3 meses
+                        </option>
+
+                        <option value="ultimos_6_meses" {% if periodo == "ultimos_6_meses" %}selected{% endif %}>
+                            Últimos 6 meses
+                        </option>
+
+                        <option value="ultimos_1_ano" {% if periodo == "ultimos_1_ano" %}selected{% endif %}>
+                            Último 1 ano
+                        </option>
+
+                        <option value="todos" {% if periodo == "todos" %}selected{% endif %}>
+                            Tudo
+                        </option>
+                    </select>
+                </div>
+
+                <div class="col-md-9 mb-3">
+                    <label class="form-label">Pergunte algo para a IA</label>
+                    <input type="text"
+                           name="pergunta"
+                           class="form-control"
+                           value="{{ pergunta }}"
+                           placeholder="Ex: Onde estou gastando mais?"
+                           required>
+                </div>
+            </div>
+
+            <button type="submit" name="acao" value="perguntar" class="btn btn-primary">
+                Perguntar
+            </button>
+
+            <button type="submit" name="acao" value="limpar" class="btn btn-outline-secondary">
+                Limpar conversa
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-body chat-box">
+                <h4 class="mb-3">Conversa</h4>
+
+                {% if historico %}
+                    {% for item in historico %}
+                        <div class="mb-3">
+                            <div class="p-3 bg-primary text-white rounded">
+                                <strong>Você:</strong> {{ item.pergunta }}
+                            </div>
+
+                            <div class="p-3 bg-light border rounded mt-2">
+                                <strong>IA:</strong> {{ item.resposta }}
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted">
+                        A conversa ainda está vazia. Faça uma pergunta para começar.
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="mb-3">Perguntas prontas</h5>
+
+                <form method="post" class="d-grid gap-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="periodo" value="{{ periodo }}">
+
+                    <button type="submit" name="pergunta" value="Onde estou gastando mais?" class="btn btn-outline-primary text-start">
+                        Onde estou gastando mais?
+                    </button>
+
+                    <button type="submit" name="pergunta" value="Qual minha maior despesa?" class="btn btn-outline-primary text-start">
+                        Qual minha maior despesa?
+                    </button>
+
+                    <button type="submit" name="pergunta" value="Quanto economizo se cortar 15%?" class="btn btn-outline-primary text-start">
+                        Quanto economizo se cortar 15%?
+                    </button>
+
+                    <button type="submit" name="pergunta" value="Me dê um plano para sobrar R$ 1000 por mês." class="btn btn-outline-primary text-start">
+                        Plano para sobrar R$ 1000
+                    </button>
+
+                    <button type="submit" name="pergunta" value="Qual meu resumo financeiro?" class="btn btn-outline-primary text-start">
+                        Qual meu resumo financeiro?
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="mb-3">Exemplos</h5>
+
+                <ul class="mb-0">
+                    <li>Onde estou gastando mais?</li>
+                    <li>Qual minha maior despesa?</li>
+                    <li>Quanto economizo se cortar 10%?</li>
+                    <li>Quanto economizo se cortar 20% do mercado?</li>
+                    <li>Me dê um plano para sobrar R$ 1000 por mês.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

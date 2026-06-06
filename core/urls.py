@@ -1,5 +1,5 @@
 from django.urls import path
-from . import report_views, views
+from . import ai_views, report_views, views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -8,6 +8,9 @@ urlpatterns = [
     path("logout/", views.logout_usuario, name="logout"),
 
     path("dashboard/", views.dashboard, name="dashboard"),
+    path("ia/", ai_views.assistente_ia, name="assistente_ia"),
+    path("ia/chat/", ai_views.chat_ia, name="chat_ia"),
+
     path("relatorios/", report_views.relatorios, name="relatorios"),
     path("relatorios/exportar/", report_views.exportar_relatorio_csv, name="exportar_relatorio_csv"),
 
