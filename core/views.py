@@ -3,6 +3,8 @@ from calendar import monthrange
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
+from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
+from django.contrib.auth.decorators import login_required
 from django.db.models import Sum
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
@@ -96,6 +98,40 @@ def home(request):
     return render(request, "core/home.html")
 
 
+def login_usuario(request):
+    erro = None
+
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+
+    if request.method == "POST":
+        username = request.POST.get("username")
+        password = request.POST.get("password")
+
+        usuario = authenticate(
+            request,
+            username=username,
+            password=password,
+        )
+
+        if usuario is not None:
+            auth_login(request, usuario)
+            return redirect("dashboard")
+
+        erro = "Usuário ou senha inválidos."
+
+    contexto = {
+        "erro": erro,
+    }
+
+    return render(request, "core/login.html", contexto)
+
+
+def logout_usuario(request):
+    auth_logout(request)
+    return redirect("home")
+
+
 def calcular_financas(request):
     resultado = None
     nome = None
@@ -130,6 +166,7 @@ def calcular_financas(request):
     return render(request, "core/calcular_financas.html", contexto)
 
 
+@login_required(login_url="login")
 def dashboard(request):
     periodo = request.GET.get("periodo", "todos")
 
@@ -222,6 +259,7 @@ def dashboard(request):
     return render(request, "core/dashboard.html", contexto)
 
 
+@login_required(login_url="login")
 def listar_movimentacoes(request):
     movimentacoes = Movimentacao.objects.all().order_by("-data", "-id")
 
@@ -232,6 +270,7 @@ def listar_movimentacoes(request):
     return render(request, "core/listar_movimentacoes.html", contexto)
 
 
+@login_required(login_url="login")
 def nova_movimentacao(request):
     erro = None
     categorias = Categoria.objects.all().order_by("tipo", "nome")
@@ -268,6 +307,7 @@ def nova_movimentacao(request):
     return render(request, "core/nova_movimentacao.html", contexto)
 
 
+@login_required(login_url="login")
 def editar_movimentacao(request, movimentacao_id):
     movimentacao = get_object_or_404(Movimentacao, id=movimentacao_id)
     categorias = Categoria.objects.all().order_by("tipo", "nome")
@@ -299,6 +339,7 @@ def editar_movimentacao(request, movimentacao_id):
     return render(request, "core/editar_movimentacao.html", contexto)
 
 
+@login_required(login_url="login")
 def excluir_movimentacao(request, movimentacao_id):
     movimentacao = get_object_or_404(Movimentacao, id=movimentacao_id)
 
