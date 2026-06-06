@@ -3,47 +3,75 @@
 {% block title %}Calcular Finanças | SmartFinance AI{% endblock %}
 
 {% block content %}
-    <h2>Controle Financeiro</h2>
+<div class="row">
+    <div class="col-md-6">
 
-    <form method="post">
-        {% csrf_token %}
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <strong>Controle Financeiro</strong>
+            </div>
 
-        <p>
-            <label>Nome do usuário:</label><br>
-            <input type="text" name="nome" required>
-        </p>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
 
-        <p>
-            <label>Valor da receita:</label><br>
-            <input type="number" step="0.01" name="receita" required>
-        </p>
+                    <div class="mb-3">
+                        <label class="form-label">Nome do usuário</label>
+                        <input type="text" name="nome" class="form-control" required>
+                    </div>
 
-        <p>
-            <label>Valor da despesa:</label><br>
-            <input type="number" step="0.01" name="despesa" required>
-        </p>
+                    <div class="mb-3">
+                        <label class="form-label">Valor da receita</label>
+                        <input type="number" step="0.01" name="receita" class="form-control" required>
+                    </div>
 
-        <button type="submit">Calcular</button>
-    </form>
+                    <div class="mb-3">
+                        <label class="form-label">Valor da despesa</label>
+                        <input type="number" step="0.01" name="despesa" class="form-control" required>
+                    </div>
 
-    {% if erro %}
-        <p>{{ erro }}</p>
-    {% endif %}
+                    <button type="submit" class="btn btn-primary">
+                        Calcular
+                    </button>
+                </form>
+            </div>
+        </div>
 
-    {% if resultado is not None %}
-        <hr>
+    </div>
 
-        <h3>Resultado</h3>
-
-        <p>Usuário: {{ nome }}</p>
-        <p>Resultado: R$ {{ resultado|floatformat:2 }}</p>
-
-        {% if situacao == "positivo" %}
-            <p>O resultado é positivo.</p>
-        {% elif situacao == "negativo" %}
-            <p>O resultado é negativo.</p>
-        {% else %}
-            <p>O resultado é zero.</p>
+    <div class="col-md-6">
+        {% if erro %}
+            <div class="alert alert-danger">
+                {{ erro }}
+            </div>
         {% endif %}
-    {% endif %}
+
+        {% if resultado is not None %}
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <strong>Resultado</strong>
+                </div>
+
+                <div class="card-body">
+                    <p><strong>Usuário:</strong> {{ nome }}</p>
+                    <p><strong>Resultado:</strong> R$ {{ resultado|floatformat:2 }}</p>
+
+                    {% if situacao == "positivo" %}
+                        <div class="alert alert-success">
+                            O resultado é positivo.
+                        </div>
+                    {% elif situacao == "negativo" %}
+                        <div class="alert alert-danger">
+                            O resultado é negativo.
+                        </div>
+                    {% else %}
+                        <div class="alert alert-secondary">
+                            O resultado é zero.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
 {% endblock %}

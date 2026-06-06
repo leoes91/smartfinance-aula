@@ -3,9 +3,15 @@
 {% block title %}Início | SmartFinance AI{% endblock %}
 
 {% block content %}
-    <h2>Controle Financeiro Familiar</h2>
+<div class="p-5 mb-4 bg-white rounded shadow-sm">
+    <h1 class="display-5 fw-bold">SmartFinance AI</h1>
 
-    <p>
-        Projeto desenvolvido durante o curso Python da InfoSec.
+    <p class="fs-5">
+        Controle financeiro familiar desenvolvido com Python e Django.
     </p>
+
+    <a href="{% url 'calcular_financas' %}" class="btn btn-primary">
+        Calcular Finanças
+    </a>
+</div>
 {% endblock %}
