@@ -1,8 +1,11 @@
 import json
+from calendar import monthrange
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db.models import Sum
 from django.shortcuts import render, redirect, get_object_or_404
+from django.utils import timezone
 
 from .models import Movimentacao, Categoria
 
@@ -23,6 +26,60 @@ def converter_valor_brasileiro(valor):
         return Decimal(valor)
     except InvalidOperation:
         raise ValueError("Valor inválido")
+
+
+def subtrair_meses(data, quantidade_meses):
+    mes = data.month - quantidade_meses
+    ano = data.year
+
+    while mes <= 0:
+        mes += 12
+        ano -= 1
+
+    ultimo_dia_do_mes = monthrange(ano, mes)[1]
+    dia = min(data.day, ultimo_dia_do_mes)
+
+    return data.replace(year=ano, month=mes, day=dia)
+
+
+def aplicar_filtro_periodo(queryset, periodo):
+    hoje = timezone.localdate()
+
+    if periodo == "mes_atual":
+        return queryset.filter(data__year=hoje.year, data__month=hoje.month)
+
+    if periodo == "ano_atual":
+        return queryset.filter(data__year=hoje.year)
+
+    if periodo == "ultimos_7":
+        data_inicio = hoje - timedelta(days=6)
+        return queryset.filter(data__gte=data_inicio, data__lte=hoje)
+
+    if periodo == "ultimos_30":
+        data_inicio = hoje - timedelta(days=29)
+        return queryset.filter(data__gte=data_inicio, data__lte=hoje)
+
+    if periodo == "ultimos_3_meses":
+        data_inicio = subtrair_meses(hoje, 3)
+        return queryset.filter(data__gte=data_inicio, data__lte=hoje)
+
+    if periodo == "ultimos_6_meses":
+        data_inicio = subtrair_meses(hoje, 6)
+        return queryset.filter(data__gte=data_inicio, data__lte=hoje)
+
+    if periodo == "ultimos_1_ano":
+        data_inicio = subtrair_meses(hoje, 12)
+        return queryset.filter(data__gte=data_inicio, data__lte=hoje)
+
+    if periodo == "ultimos_5_anos":
+        data_inicio = subtrair_meses(hoje, 60)
+        return queryset.filter(data__gte=data_inicio, data__lte=hoje)
+
+    if periodo == "ultimos_10_anos":
+        data_inicio = subtrair_meses(hoje, 120)
+        return queryset.filter(data__gte=data_inicio, data__lte=hoje)
+
+    return queryset
 
 
 def home(request):
@@ -64,40 +121,41 @@ def calcular_financas(request):
 
 
 def dashboard(request):
-    receitas = Movimentacao.objects.filter(tipo="receita")
-    despesas = Movimentacao.objects.filter(tipo="despesa")
+    periodo = request.GET.get("periodo", "todos")
 
-    total_receitas = sum(item.valor for item in receitas)
-    total_despesas = sum(item.valor for item in despesas)
+    movimentacoes = Movimentacao.objects.all()
+    movimentacoes = aplicar_filtro_periodo(movimentacoes, periodo)
+
+    receitas = movimentacoes.filter(tipo="receita")
+    despesas = movimentacoes.filter(tipo="despesa")
+
+    total_receitas = receitas.aggregate(total=Sum("valor"))["total"] or Decimal("0.00")
+    total_despesas = despesas.aggregate(total=Sum("valor"))["total"] or Decimal("0.00")
     saldo_atual = total_receitas - total_despesas
 
     receitas_por_categoria = (
-        Movimentacao.objects
-        .filter(tipo="receita")
+        receitas
         .values("categoria__nome", "descricao")
         .annotate(total=Sum("valor"))
         .order_by("categoria__nome", "descricao")
     )
 
     despesas_por_categoria = (
-        Movimentacao.objects
-        .filter(tipo="despesa")
+        despesas
         .values("categoria__nome", "descricao")
         .annotate(total=Sum("valor"))
         .order_by("categoria__nome", "descricao")
     )
 
     receitas_grafico = (
-        Movimentacao.objects
-        .filter(tipo="receita")
+        receitas
         .values("categoria__nome")
         .annotate(total=Sum("valor"))
         .order_by("categoria__nome")
     )
 
     despesas_grafico = (
-        Movimentacao.objects
-        .filter(tipo="despesa")
+        despesas
         .values("categoria__nome")
         .annotate(total=Sum("valor"))
         .order_by("categoria__nome")
@@ -124,6 +182,7 @@ def dashboard(request):
     ]
 
     resumo_labels = ["Receitas", "Despesas", "Saldo"]
+
     resumo_valores = [
         float(total_receitas),
         float(total_despesas),
@@ -131,6 +190,8 @@ def dashboard(request):
     ]
 
     contexto = {
+        "periodo_selecionado": periodo,
+
         "total_receitas": total_receitas,
         "total_despesas": total_despesas,
         "saldo_atual": saldo_atual,
