@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Nova Categoria | SmartFinance AI{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Nova Categoria</h2>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+
+        {% if erro %}
+            <div class="alert alert-danger">
+                {{ erro }}
+            </div>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+
+            <div class="mb-3">
+                <label class="form-label">Nome</label>
+                <input type="text" name="nome" class="form-control" required>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Tipo</label>
+                <select name="tipo" class="form-select" required>
+                    <option value="">Selecione</option>
+                    <option value="receita">Receita</option>
+                    <option value="despesa">Despesa</option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                Salvar Categoria
+            </button>
+
+            <a href="{% url 'listar_categorias' %}" class="btn btn-secondary">
+                Cancelar
+            </a>
+        </form>
+
+    </div>
+</div>
+{% endblock %}

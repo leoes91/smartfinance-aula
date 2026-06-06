@@ -4,9 +4,9 @@ from .models import Categoria, Movimentacao
 
 @admin.register(Categoria)
 class CategoriaAdmin(admin.ModelAdmin):
-    list_display = ("nome", "tipo")
-    list_filter = ("tipo",)
-    search_fields = ("nome",)
+    list_display = ("nome", "tipo", "usuario")
+    list_filter = ("tipo", "usuario")
+    search_fields = ("nome", "usuario__username")
 
 
 @admin.register(Movimentacao)

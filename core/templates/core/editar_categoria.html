@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Editar Categoria | SmartFinance AI{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Editar Categoria</h2>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+
+        {% if erro %}
+            <div class="alert alert-danger">
+                {{ erro }}
+            </div>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+
+            <div class="mb-3">
+                <label class="form-label">Nome</label>
+                <input type="text" name="nome" class="form-control" value="{{ categoria.nome }}" required>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Tipo</label>
+                <select name="tipo" class="form-select" required>
+                    <option value="receita" {% if categoria.tipo == "receita" %}selected{% endif %}>
+                        Receita
+                    </option>
+
+                    <option value="despesa" {% if categoria.tipo == "despesa" %}selected{% endif %}>
+                        Despesa
+                    </option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                Salvar Alterações
+            </button>
+
+            <a href="{% url 'listar_categorias' %}" class="btn btn-secondary">
+                Cancelar
+            </a>
+        </form>
+
+    </div>
+</div>
+{% endblock %}

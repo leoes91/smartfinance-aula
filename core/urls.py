@@ -20,6 +20,11 @@ urlpatterns = [
     path("movimentacoes/<int:movimentacao_id>/editar/", views.editar_movimentacao, name="editar_movimentacao"),
     path("movimentacoes/<int:movimentacao_id>/excluir/", views.excluir_movimentacao, name="excluir_movimentacao"),
 
+    path("categorias/", views.listar_categorias, name="listar_categorias"),
+    path("categorias/nova/", views.nova_categoria, name="nova_categoria"),
+    path("categorias/<int:categoria_id>/editar/", views.editar_categoria, name="editar_categoria"),
+    path("categorias/<int:categoria_id>/excluir/", views.excluir_categoria, name="excluir_categoria"),
+
     path("usuarios/", views.listar_usuarios, name="listar_usuarios"),
     path("usuarios/novo/", views.novo_usuario, name="novo_usuario"),
     path("usuarios/<int:usuario_id>/editar/", views.editar_usuario, name="editar_usuario"),

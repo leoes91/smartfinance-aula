@@ -11,7 +11,7 @@ from decimal import Decimal, InvalidOperation
 from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User
-from django.db.models import Count, Max, Min, Sum
+from django.db.models import Count, Max, Min, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
@@ -28,6 +28,19 @@ def usuarios_gerenciaveis_por(usuario_logado):
         return User.objects.all()
 
     return User.objects.filter(is_superuser=False, is_staff=False)
+
+
+def categorias_disponiveis(usuario):
+    return Categoria.objects.filter(
+        Q(usuario=usuario) | Q(usuario__isnull=True)
+    )
+
+
+def obter_categoria_do_usuario(categoria_id, usuario):
+    return get_object_or_404(
+        categorias_disponiveis(usuario),
+        id=categoria_id,
+    )
 
 
 def normalizar_texto(texto):
@@ -249,29 +262,48 @@ def obter_primeiro_campo_existente(linha, aliases):
     return ""
 
 
-def obter_categoria_importacao(tipo, categoria_texto, categoria_receita_id, categoria_despesa_id):
+def obter_categoria_importacao(
+    tipo,
+    categoria_texto,
+    categoria_receita_id,
+    categoria_despesa_id,
+    usuario,
+):
     categoria = None
 
     if categoria_texto:
-        categoria = Categoria.objects.filter(
-            nome__iexact=str(categoria_texto).strip(),
-            tipo=tipo,
-        ).first()
+        categoria = (
+            categorias_disponiveis(usuario)
+            .filter(
+                nome__iexact=str(categoria_texto).strip(),
+                tipo=tipo,
+            )
+            .first()
+        )
 
     if categoria is None and tipo == "receita" and categoria_receita_id:
-        categoria = Categoria.objects.filter(
-            id=categoria_receita_id,
-            tipo="receita",
-        ).first()
+        categoria = (
+            categorias_disponiveis(usuario)
+            .filter(
+                id=categoria_receita_id,
+                tipo="receita",
+            )
+            .first()
+        )
 
     if categoria is None and tipo == "despesa" and categoria_despesa_id:
-        categoria = Categoria.objects.filter(
-            id=categoria_despesa_id,
-            tipo="despesa",
-        ).first()
+        categoria = (
+            categorias_disponiveis(usuario)
+            .filter(
+                id=categoria_despesa_id,
+                tipo="despesa",
+            )
+            .first()
+        )
 
     if categoria is None:
         categoria, _ = Categoria.objects.get_or_create(
+            usuario=usuario,
             nome="Importação",
             tipo=tipo,
         )
@@ -519,6 +551,7 @@ def montar_lancamento_importado(
         categoria_texto=categoria_texto,
         categoria_receita_id=categoria_receita_id,
         categoria_despesa_id=categoria_despesa_id,
+        usuario=usuario,
     )
 
     duplicado = Movimentacao.objects.filter(
@@ -879,6 +912,7 @@ def montar_lancamento_pdf(
         categoria_texto="",
         categoria_receita_id=categoria_receita_id,
         categoria_despesa_id=categoria_despesa_id,
+        usuario=usuario,
     )
 
     duplicado = Movimentacao.objects.filter(
@@ -1232,14 +1266,14 @@ def listar_movimentacoes(request):
 @login_required(login_url="login")
 def nova_movimentacao(request):
     erro = None
-    categorias = Categoria.objects.all().order_by("tipo", "nome")
+    categorias = categorias_disponiveis(request.user).order_by("tipo", "nome")
     data_padrao = timezone.localdate()
 
     if request.method == "POST":
         try:
             descricao = request.POST.get("descricao")
             categoria_id = request.POST.get("categoria")
-            categoria = get_object_or_404(Categoria, id=categoria_id)
+            categoria = obter_categoria_do_usuario(categoria_id, request.user)
             tipo = categoria.tipo
             valor = converter_valor_brasileiro(request.POST.get("valor"))
             data = converter_data_formulario(request.POST.get("data"))
@@ -1274,13 +1308,13 @@ def editar_movimentacao(request, movimentacao_id):
         id=movimentacao_id,
         usuario=request.user,
     )
-    categorias = Categoria.objects.all().order_by("tipo", "nome")
+    categorias = categorias_disponiveis(request.user).order_by("tipo", "nome")
     erro = None
 
     if request.method == "POST":
         try:
             categoria_id = request.POST.get("categoria")
-            categoria = get_object_or_404(Categoria, id=categoria_id)
+            categoria = obter_categoria_do_usuario(categoria_id, request.user)
 
             movimentacao.descricao = request.POST.get("descricao")
             movimentacao.tipo = categoria.tipo
@@ -1323,6 +1357,121 @@ def excluir_movimentacao(request, movimentacao_id):
 
 
 @login_required(login_url="login")
+def listar_categorias(request):
+    categorias = categorias_disponiveis(request.user).order_by("usuario", "tipo", "nome")
+
+    contexto = {
+        "categorias": categorias,
+    }
+
+    return render(request, "core/listar_categorias.html", contexto)
+
+
+@login_required(login_url="login")
+def nova_categoria(request):
+    erro = None
+
+    if request.method == "POST":
+        nome = request.POST.get("nome")
+        tipo = request.POST.get("tipo")
+
+        if not nome:
+            erro = "Informe o nome da categoria."
+
+        elif tipo not in ["receita", "despesa"]:
+            erro = "Tipo de categoria inválido."
+
+        elif Categoria.objects.filter(
+            usuario=request.user,
+            nome__iexact=nome.strip(),
+            tipo=tipo,
+        ).exists():
+            erro = "Você já possui uma categoria com esse nome e tipo."
+
+        else:
+            Categoria.objects.create(
+                usuario=request.user,
+                nome=nome.strip(),
+                tipo=tipo,
+            )
+
+            return redirect("listar_categorias")
+
+    contexto = {
+        "erro": erro,
+    }
+
+    return render(request, "core/nova_categoria.html", contexto)
+
+
+@login_required(login_url="login")
+def editar_categoria(request, categoria_id):
+    categoria = get_object_or_404(
+        Categoria,
+        id=categoria_id,
+        usuario=request.user,
+    )
+
+    erro = None
+
+    if request.method == "POST":
+        nome = request.POST.get("nome")
+        tipo = request.POST.get("tipo")
+
+        if not nome:
+            erro = "Informe o nome da categoria."
+
+        elif tipo not in ["receita", "despesa"]:
+            erro = "Tipo de categoria inválido."
+
+        elif Categoria.objects.filter(
+            usuario=request.user,
+            nome__iexact=nome.strip(),
+            tipo=tipo,
+        ).exclude(id=categoria.id).exists():
+            erro = "Você já possui outra categoria com esse nome e tipo."
+
+        else:
+            categoria.nome = nome.strip()
+            categoria.tipo = tipo
+            categoria.save()
+
+            return redirect("listar_categorias")
+
+    contexto = {
+        "categoria": categoria,
+        "erro": erro,
+    }
+
+    return render(request, "core/editar_categoria.html", contexto)
+
+
+@login_required(login_url="login")
+def excluir_categoria(request, categoria_id):
+    categoria = get_object_or_404(
+        Categoria,
+        id=categoria_id,
+        usuario=request.user,
+    )
+
+    movimentacoes_vinculadas = Movimentacao.objects.filter(
+        usuario=request.user,
+        categoria=categoria,
+    ).count()
+
+    if request.method == "POST":
+        categoria.delete()
+        return redirect("listar_categorias")
+
+    contexto = {
+        "categoria": categoria,
+        "movimentacoes_vinculadas": movimentacoes_vinculadas,
+    }
+
+    return render(request, "core/excluir_categoria.html", contexto)
+
+
+@login_required(login_url="login")
 def exportar_movimentacoes_csv(request):
     movimentacoes = (
         Movimentacao.objects
@@ -1355,8 +1504,16 @@ def exportar_movimentacoes_csv(request):
 
 @login_required(login_url="login")
 def importar_movimentacoes(request):
-    categorias_receita = Categoria.objects.filter(tipo="receita").order_by("nome")
-    categorias_despesa = Categoria.objects.filter(tipo="despesa").order_by("nome")
+    categorias_receita = (
+        categorias_disponiveis(request.user)
+        .filter(tipo="receita")
+        .order_by("nome")
+    )
+    categorias_despesa = (
+        categorias_disponiveis(request.user)
+        .filter(tipo="despesa")
+        .order_by("nome")
+    )
     erros = []
 
     if request.method == "POST":
@@ -1466,7 +1623,10 @@ def confirmar_importacao(request):
                 ignoradas += 1
                 continue
 
-            categoria = get_object_or_404(Categoria, id=item["categoria_id"])
+            categoria = get_object_or_404(
+                categorias_disponiveis(request.user),
+                id=item["categoria_id"],
+            )
 
             Movimentacao.objects.create(
                 usuario=request.user,
@@ -1486,8 +1646,16 @@ def confirmar_importacao(request):
         request.session.pop("importacao_erros", None)
         request.session.pop("importacao_metadados", None)
 
-        categorias_receita = Categoria.objects.filter(tipo="receita").order_by("nome")
-        categorias_despesa = Categoria.objects.filter(tipo="despesa").order_by("nome")
+        categorias_receita = (
+            categorias_disponiveis(request.user)
+            .filter(tipo="receita")
+            .order_by("nome")
+        )
+        categorias_despesa = (
+            categorias_disponiveis(request.user)
+            .filter(tipo="despesa")
+            .order_by("nome")
+        )
 
         contexto = {
             "categorias_receita": categorias_receita,

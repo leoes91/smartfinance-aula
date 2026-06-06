@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Excluir Categoria | SmartFinance AI{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Excluir Categoria</h2>
+
+<div class="alert alert-warning">
+    Atenção: ao excluir esta categoria, as movimentações vinculadas a ela não serão apagadas.
+    Elas ficarão sem categoria.
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+
+        <p><strong>Categoria:</strong> {{ categoria.nome }}</p>
+        <p><strong>Tipo:</strong> {{ categoria.get_tipo_display }}</p>
+        <p><strong>Movimentações vinculadas:</strong> {{ movimentacoes_vinculadas }}</p>
+
+        <form method="post">
+            {% csrf_token %}
+
+            <button type="submit" class="btn btn-danger">
+                Sim, excluir categoria
+            </button>
+
+            <a href="{% url 'listar_categorias' %}" class="btn btn-secondary">
+                Cancelar
+            </a>
+        </form>
+
+    </div>
+</div>
+{% endblock %}
