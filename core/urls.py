@@ -10,6 +10,7 @@ urlpatterns = [
     path("dashboard/", views.dashboard, name="dashboard"),
     path("ia/", ai_views.assistente_ia, name="assistente_ia"),
     path("ia/chat/", ai_views.chat_ia, name="chat_ia"),
+    path("ia/chat/responder/", ai_views.chat_ia_responder, name="chat_ia_responder"),
 
     path("relatorios/", report_views.relatorios, name="relatorios"),
     path("relatorios/exportar/", report_views.exportar_relatorio_csv, name="exportar_relatorio_csv"),

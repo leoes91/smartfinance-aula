@@ -5,8 +5,10 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Max, Sum
+from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from .models import Movimentacao
 
@@ -266,15 +268,19 @@ def responder_pergunta_financeira(pergunta, movimentacoes):
     if "saldo" in texto:
         if saldo > 0:
             return f"Seu saldo no período analisado está positivo em {formatar_moeda(saldo)}."
+
         if saldo < 0:
             return f"Seu saldo no período analisado está negativo em {formatar_moeda(abs(saldo))}."
+
         return "Seu saldo no período analisado está zerado."
 
     if "maior despesa" in texto or "maior gasto" in texto:
         if maior_despesa:
+            categoria = maior_despesa.categoria.nome if maior_despesa.categoria else "Sem categoria"
+
             return (
                 f"Sua maior despesa foi '{maior_despesa.descricao}', "
-                f"na categoria '{maior_despesa.categoria.nome if maior_despesa.categoria else 'Sem categoria'}', "
+                f"na categoria '{categoria}', "
                 f"no valor de {formatar_moeda(maior_despesa.valor)}."
             )
 
@@ -500,6 +506,7 @@ def chat_ia(request):
 
             historico = historico[-10:]
             request.session["chat_ia_historico"] = historico
+            request.session.modified = True
 
     contexto = {
         "periodo": periodo,
@@ -510,3 +517,48 @@ def chat_ia(request):
     }
 
     return render(request, "core/chat_ia.html", contexto)
+
+
+@login_required(login_url="login")
+@require_POST
+def chat_ia_responder(request):
+    periodo = request.POST.get("periodo", "ultimos_6_meses")
+    pergunta = request.POST.get("pergunta", "").strip()
+
+    if not pergunta:
+        return JsonResponse(
+            {
+                "erro": "Informe uma pergunta para a IA."
+            },
+            status=400,
+        )
+
+    movimentacoes = (
+        Movimentacao.objects
+        .filter(usuario=request.user)
+        .select_related("categoria")
+    )
+
+    movimentacoes = aplicar_periodo_ia(movimentacoes, periodo)
+
+    resposta = responder_pergunta_financeira(pergunta, movimentacoes)
+
+    historico = request.session.get("chat_ia_historico", [])
+
+    historico.append(
+        {
+            "pergunta": pergunta,
+            "resposta": resposta,
+        }
+    )
+
+    historico = historico[-10:]
+    request.session["chat_ia_historico"] = historico
+    request.session.modified = True
+
+    return JsonResponse(
+        {
+            "pergunta": pergunta,
+            "resposta": resposta,
+        }
+    )

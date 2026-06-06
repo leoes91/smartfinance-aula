@@ -36,6 +36,92 @@
             overflow-y: auto;
         }
 
+        .floating-ai-button {
+            position: fixed;
+            right: 24px;
+            bottom: 24px;
+            width: 62px;
+            height: 62px;
+            border-radius: 50%;
+            border: none;
+            background: #0d6efd;
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+            z-index: 1050;
+        }
+
+        .floating-ai-button:hover {
+            background: #0b5ed7;
+        }
+
+        .floating-ai-panel {
+            position: fixed;
+            right: 24px;
+            bottom: 96px;
+            width: 380px;
+            max-width: calc(100vw - 48px);
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 10px 32px rgba(0, 0, 0, 0.28);
+            z-index: 1050;
+            display: none;
+            overflow: hidden;
+        }
+
+        .floating-ai-panel.open {
+            display: block;
+        }
+
+        .floating-ai-header {
+            background: #0d6efd;
+            color: white;
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .floating-ai-body {
+            padding: 14px;
+        }
+
+        .floating-ai-messages {
+            height: 260px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            margin-bottom: 12px;
+        }
+
+        .floating-message-user {
+            background: #0d6efd;
+            color: white;
+            padding: 8px 10px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            margin-left: 35px;
+        }
+
+        .floating-message-ai {
+            background: white;
+            border: 1px solid #dee2e6;
+            padding: 8px 10px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            margin-right: 35px;
+        }
+
+        .floating-ai-close {
+            border: none;
+            background: transparent;
+            color: white;
+            font-size: 22px;
+            line-height: 1;
+        }
+
         @media (max-width: 768px) {
             .layout-wrapper {
                 flex-direction: column;
@@ -44,6 +130,17 @@
             .sidebar {
                 width: 100%;
                 min-height: auto;
+            }
+
+            .floating-ai-panel {
+                right: 12px;
+                bottom: 84px;
+                width: calc(100vw - 24px);
+            }
+
+            .floating-ai-button {
+                right: 18px;
+                bottom: 18px;
             }
         }
     </style>
@@ -158,6 +255,189 @@
         </main>
 
     </div>
+
+    {% if user.is_authenticated %}
+        <div id="floating-ai-panel" class="floating-ai-panel">
+            <div class="floating-ai-header">
+                <div>
+                    <strong>Chat IA</strong>
+                    <div style="font-size: 12px;">
+                        Análise local dos seus dados
+                    </div>
+                </div>
+
+                <button type="button" id="floating-ai-close" class="floating-ai-close">
+                    ×
+                </button>
+            </div>
+
+            <div class="floating-ai-body">
+                <form id="floating-ai-form">
+                    {% csrf_token %}
+
+                    <div class="mb-2">
+                        <select id="floating-ai-periodo" name="periodo" class="form-select form-select-sm">
+                            <option value="mes_atual">Mês atual</option>
+                            <option value="ultimos_3_meses">Últimos 3 meses</option>
+                            <option value="ultimos_6_meses" selected>Últimos 6 meses</option>
+                            <option value="ultimos_1_ano">Último 1 ano</option>
+                            <option value="todos">Tudo</option>
+                        </select>
+                    </div>
+
+                    <div id="floating-ai-messages" class="floating-ai-messages">
+                        <div class="floating-message-ai">
+                            Olá, {{ user.username }}. Pode perguntar algo como:
+                            <br>
+                            <strong>Onde estou gastando mais?</strong>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <input type="text"
+                               id="floating-ai-pergunta"
+                               name="pergunta"
+                               class="form-control"
+                               placeholder="Pergunte para a IA..."
+                               autocomplete="off"
+                               required>
+
+                        <button class="btn btn-primary" type="submit">
+                            Enviar
+                        </button>
+                    </div>
+
+                    <div class="mt-2 d-grid gap-2">
+                        <button type="button" class="btn btn-outline-primary btn-sm floating-ai-sugestao" data-pergunta="Onde estou gastando mais?">
+                            Onde estou gastando mais?
+                        </button>
+
+                        <button type="button" class="btn btn-outline-primary btn-sm floating-ai-sugestao" data-pergunta="Qual meu resumo financeiro?">
+                            Qual meu resumo financeiro?
+                        </button>
+
+                        <button type="button" class="btn btn-outline-primary btn-sm floating-ai-sugestao" data-pergunta="Me dê um plano para sobrar R$ 1000 por mês.">
+                            Plano para sobrar R$ 1000
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <button type="button" id="floating-ai-button" class="floating-ai-button">
+            IA
+        </button>
+
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                const button = document.getElementById("floating-ai-button");
+                const panel = document.getElementById("floating-ai-panel");
+                const closeButton = document.getElementById("floating-ai-close");
+                const form = document.getElementById("floating-ai-form");
+                const input = document.getElementById("floating-ai-pergunta");
+                const periodo = document.getElementById("floating-ai-periodo");
+                const messages = document.getElementById("floating-ai-messages");
+                const csrfToken = form.querySelector("[name=csrfmiddlewaretoken]").value;
+                const sugestoes = document.querySelectorAll(".floating-ai-sugestao");
+
+                function abrirFecharChat() {
+                    panel.classList.toggle("open");
+
+                    if (panel.classList.contains("open")) {
+                        input.focus();
+                    }
+                }
+
+                function fecharChat() {
+                    panel.classList.remove("open");
+                }
+
+                function adicionarMensagemUsuario(texto) {
+                    const div = document.createElement("div");
+                    div.className = "floating-message-user";
+                    div.innerHTML = "<strong>Você:</strong> " + escaparHtml(texto);
+                    messages.appendChild(div);
+                    messages.scrollTop = messages.scrollHeight;
+                }
+
+                function adicionarMensagemIa(texto) {
+                    const div = document.createElement("div");
+                    div.className = "floating-message-ai";
+                    div.innerHTML = "<strong>IA:</strong> " + escaparHtml(texto);
+                    messages.appendChild(div);
+                    messages.scrollTop = messages.scrollHeight;
+                }
+
+                function escaparHtml(texto) {
+                    const div = document.createElement("div");
+                    div.textContent = texto;
+                    return div.innerHTML;
+                }
+
+                async function enviarPergunta(perguntaTexto) {
+                    const pergunta = perguntaTexto.trim();
+
+                    if (!pergunta) {
+                        return;
+                    }
+
+                    adicionarMensagemUsuario(pergunta);
+                    input.value = "";
+                    input.disabled = true;
+
+                    const digitando = document.createElement("div");
+                    digitando.className = "floating-message-ai";
+                    digitando.innerHTML = "<strong>IA:</strong> analisando...";
+                    messages.appendChild(digitando);
+                    messages.scrollTop = messages.scrollHeight;
+
+                    const formData = new FormData();
+                    formData.append("pergunta", pergunta);
+                    formData.append("periodo", periodo.value);
+
+                    try {
+                        const response = await fetch("{% url 'chat_ia_responder' %}", {
+                            method: "POST",
+                            headers: {
+                                "X-CSRFToken": csrfToken
+                            },
+                            body: formData
+                        });
+
+                        const data = await response.json();
+                        digitando.remove();
+
+                        if (!response.ok) {
+                            adicionarMensagemIa(data.erro || "Não consegui responder agora.");
+                        } else {
+                            adicionarMensagemIa(data.resposta);
+                        }
+
+                    } catch (error) {
+                        digitando.remove();
+                        adicionarMensagemIa("Erro ao conversar com a IA. Verifique se o servidor Django está rodando.");
+                    }
+
+                    input.disabled = false;
+                    input.focus();
+                }
+
+                button.addEventListener("click", abrirFecharChat);
+                closeButton.addEventListener("click", fecharChat);
+
+                form.addEventListener("submit", function (event) {
+                    event.preventDefault();
+                    enviarPergunta(input.value);
+                });
+
+                sugestoes.forEach(function (botao) {
+                    botao.addEventListener("click", function () {
+                        enviarPergunta(botao.dataset.pergunta);
+                    });
+                });
+            });
+        </script>
+    {% endif %}
 
 </body>
 </html>
