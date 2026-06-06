@@ -1,7 +1,27 @@
-from django.shortcuts import render, redirect, get_object_or_404
-from .models import Movimentacao, Categoria
 from decimal import Decimal, InvalidOperation
 
+from django.db.models import Sum
+from django.shortcuts import render, redirect, get_object_or_404
+
+from .models import Movimentacao, Categoria
+
+
+def converter_valor_brasileiro(valor):
+    if valor is None:
+        raise ValueError("Valor inválido")
+
+    valor = valor.strip()
+
+    if not valor:
+        raise ValueError("Valor inválido")
+
+    valor = valor.replace(".", "")
+    valor = valor.replace(",", ".")
+
+    try:
+        return Decimal(valor)
+    except InvalidOperation:
+        raise ValueError("Valor inválido")
 
 
 def home(request):
@@ -17,8 +37,8 @@ def calcular_financas(request):
     if request.method == "POST":
         try:
             nome = request.POST.get("nome")
-            receita = float(request.POST.get("receita"))
-            despesa = float(request.POST.get("despesa"))
+            receita = converter_valor_brasileiro(request.POST.get("receita"))
+            despesa = converter_valor_brasileiro(request.POST.get("despesa"))
 
             resultado = receita - despesa
 
@@ -50,13 +70,32 @@ def dashboard(request):
     total_despesas = sum(item.valor for item in despesas)
     saldo_atual = total_receitas - total_despesas
 
+    receitas_por_categoria = (
+        Movimentacao.objects
+        .filter(tipo="receita")
+        .values("categoria__nome", "descricao")
+        .annotate(total=Sum("valor"))
+        .order_by("categoria__nome", "descricao")
+    )
+
+    despesas_por_categoria = (
+        Movimentacao.objects
+        .filter(tipo="despesa")
+        .values("categoria__nome", "descricao")
+        .annotate(total=Sum("valor"))
+        .order_by("categoria__nome", "descricao")
+    )
+
     contexto = {
         "total_receitas": total_receitas,
         "total_despesas": total_despesas,
         "saldo_atual": saldo_atual,
+        "receitas_por_categoria": receitas_por_categoria,
+        "despesas_por_categoria": despesas_por_categoria,
     }
 
     return render(request, "core/dashboard.html", contexto)
+
 def listar_movimentacoes(request):
     movimentacoes = Movimentacao.objects.all().order_by("-data", "-id")
 
@@ -65,6 +104,8 @@ def listar_movimentacoes(request):
     }
 
     return render(request, "core/listar_movimentacoes.html", contexto)
+
+
 def nova_movimentacao(request):
     erro = None
     categorias = Categoria.objects.all().order_by("tipo", "nome")
@@ -95,6 +136,8 @@ def nova_movimentacao(request):
     }
 
     return render(request, "core/nova_movimentacao.html", contexto)
+
+
 def editar_movimentacao(request, movimentacao_id):
     movimentacao = get_object_or_404(Movimentacao, id=movimentacao_id)
     categorias = Categoria.objects.all().order_by("tipo", "nome")
@@ -123,22 +166,8 @@ def editar_movimentacao(request, movimentacao_id):
     }
 
     return render(request, "core/editar_movimentacao.html", contexto)
-def converter_valor_brasileiro(valor):
-    if valor is None:
-        raise ValueError("Valor inválido")
 
-    valor = valor.strip()
 
-    if not valor:
-        raise ValueError("Valor inválido")
-
-    valor = valor.replace(".", "")
-    valor = valor.replace(",", ".")
-
-    try:
-        return Decimal(valor)
-    except InvalidOperation:
-        raise ValueError("Valor inválido")
 def excluir_movimentacao(request, movimentacao_id):
     movimentacao = get_object_or_404(Movimentacao, id=movimentacao_id)
 
