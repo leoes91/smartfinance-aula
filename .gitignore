@@ -1,6 +1,26 @@
+# Ambiente virtual
 .venv/
+
+# Cache Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+
+# Banco local com dados pessoais
 db.sqlite3
-.env
-.vscode/
+*.sqlite3
+
+# Arquivos financeiros pessoais
+*.pdf
+*.ofx
+*.qif
+*.csv
+*.xls
+*.xlsx
+
+# Pastas de extratos/faturas/importações
+faturas/
+extratos/
+uploads/
+media/importacoes/
