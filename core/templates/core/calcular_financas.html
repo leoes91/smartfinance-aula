@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Calcular Finanças | SmartFinance AI{% endblock %}
+
+{% block content %}
+    <h2>Controle Financeiro</h2>
+
+    <form method="post">
+        {% csrf_token %}
+
+        <p>
+            <label>Nome do usuário:</label><br>
+            <input type="text" name="nome" required>
+        </p>
+
+        <p>
+            <label>Valor da receita:</label><br>
+            <input type="number" step="0.01" name="receita" required>
+        </p>
+
+        <p>
+            <label>Valor da despesa:</label><br>
+            <input type="number" step="0.01" name="despesa" required>
+        </p>
+
+        <button type="submit">Calcular</button>
+    </form>
+
+    {% if erro %}
+        <p>{{ erro }}</p>
+    {% endif %}
+
+    {% if resultado is not None %}
+        <hr>
+
+        <h3>Resultado</h3>
+
+        <p>Usuário: {{ nome }}</p>
+        <p>Resultado: R$ {{ resultado|floatformat:2 }}</p>
+
+        {% if situacao == "positivo" %}
+            <p>O resultado é positivo.</p>
+        {% elif situacao == "negativo" %}
+            <p>O resultado é negativo.</p>
+        {% else %}
+            <p>O resultado é zero.</p>
+        {% endif %}
+    {% endif %}
+{% endblock %}
