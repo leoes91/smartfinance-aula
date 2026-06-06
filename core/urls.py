@@ -6,4 +6,5 @@ urlpatterns = [
     path("dashboard/", views.dashboard, name="dashboard"),
     path("calcular/", views.calcular_financas, name="calcular_financas"),
     path("movimentacoes/", views.listar_movimentacoes, name="listar_movimentacoes"),
+    path("nova-movimentacao/", views.nova_movimentacao, name="nova_movimentacao"),
 ]

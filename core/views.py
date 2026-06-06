@@ -1,5 +1,6 @@
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from .models import Movimentacao
+
 
 
 def home(request):
@@ -63,3 +64,28 @@ def listar_movimentacoes(request):
     }
 
     return render(request, "core/listar_movimentacoes.html", contexto)
+def nova_movimentacao(request):
+    erro = None
+
+    if request.method == "POST":
+        try:
+            descricao = request.POST.get("descricao")
+            tipo = request.POST.get("tipo")
+            valor = request.POST.get("valor")
+
+            Movimentacao.objects.create(
+                descricao=descricao,
+                tipo=tipo,
+                valor=valor,
+            )
+
+            return redirect("listar_movimentacoes")
+
+        except ValueError:
+            erro = "Valor inválido. Informe um número válido."
+
+    contexto = {
+        "erro": erro,
+    }
+
+    return render(request, "core/nova_movimentacao.html", contexto)
