@@ -11,7 +11,7 @@ class CategoriaAdmin(admin.ModelAdmin):
 
 @admin.register(Movimentacao)
 class MovimentacaoAdmin(admin.ModelAdmin):
-    list_display = ("descricao", "tipo", "categoria", "valor", "data")
-    list_filter = ("tipo", "categoria", "data")
-    search_fields = ("descricao",)
+    list_display = ("descricao", "usuario", "tipo", "categoria", "valor", "data")
+    list_filter = ("usuario", "tipo", "categoria", "data")
+    search_fields = ("descricao", "usuario__username")
     date_hierarchy = "data"

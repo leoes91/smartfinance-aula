@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}Editar Usuário | SmartFinance AI{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Editar Usuário</h2>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+
+        {% if erro %}
+            <div class="alert alert-danger">
+                {{ erro }}
+            </div>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+
+            <div class="mb-3">
+                <label class="form-label">Usuário</label>
+                <input type="text" name="username" class="form-control" value="{{ usuario_alvo.username }}" required>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Nome</label>
+                    <input type="text" name="first_name" class="form-control" value="{{ usuario_alvo.first_name }}">
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Sobrenome</label>
+                    <input type="text" name="last_name" class="form-control" value="{{ usuario_alvo.last_name }}">
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">E-mail</label>
+                <input type="email" name="email" class="form-control" value="{{ usuario_alvo.email }}">
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Perfil</label>
+
+                {% if usuario_alvo.is_superuser %}
+                    <input type="text" class="form-control" value="Dono / Root" disabled>
+                    <input type="hidden" name="perfil" value="admin">
+                {% else %}
+                    <select name="perfil" class="form-select" required>
+                        <option value="comum" {% if not usuario_alvo.is_staff %}selected{% endif %}>
+                            Usuário comum
+                        </option>
+
+                        {% if user.is_superuser %}
+                            <option value="admin" {% if usuario_alvo.is_staff %}selected{% endif %}>
+                                Administrador
+                            </option>
+                        {% endif %}
+                    </select>
+                {% endif %}
+            </div>
+
+            <hr>
+
+            <div class="alert alert-info">
+                Preencha a senha apenas se quiser alterar. Caso contrário, deixe em branco.
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Nova senha</label>
+                    <input type="password" name="password1" class="form-control">
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Confirmar nova senha</label>
+                    <input type="password" name="password2" class="form-control">
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                Salvar Alterações
+            </button>
+
+            <a href="{% url 'listar_usuarios' %}" class="btn btn-secondary">
+                Cancelar
+            </a>
+        </form>
+
+    </div>
+</div>
+{% endblock %}

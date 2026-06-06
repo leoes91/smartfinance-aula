@@ -4,12 +4,24 @@ from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.models import User
 from django.db.models import Sum
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 
 from .models import Movimentacao, Categoria
+
+
+def usuario_pode_gerenciar_usuarios(user):
+    return user.is_authenticated and (user.is_staff or user.is_superuser)
+
+
+def usuarios_gerenciaveis_por(usuario_logado):
+    if usuario_logado.is_superuser:
+        return User.objects.all()
+
+    return User.objects.filter(is_superuser=False, is_staff=False)
 
 
 def converter_valor_brasileiro(valor):
@@ -170,7 +182,7 @@ def calcular_financas(request):
 def dashboard(request):
     periodo = request.GET.get("periodo", "todos")
 
-    movimentacoes = Movimentacao.objects.all()
+    movimentacoes = Movimentacao.objects.filter(usuario=request.user)
     movimentacoes = aplicar_filtro_periodo(movimentacoes, periodo)
 
     receitas = movimentacoes.filter(tipo="receita")
@@ -261,7 +273,11 @@ def dashboard(request):
 
 @login_required(login_url="login")
 def listar_movimentacoes(request):
-    movimentacoes = Movimentacao.objects.all().order_by("-data", "-id")
+    movimentacoes = (
+        Movimentacao.objects
+        .filter(usuario=request.user)
+        .order_by("-data", "-id")
+    )
 
     contexto = {
         "movimentacoes": movimentacoes,
@@ -286,6 +302,7 @@ def nova_movimentacao(request):
             data = converter_data_formulario(request.POST.get("data"))
 
             Movimentacao.objects.create(
+                usuario=request.user,
                 descricao=descricao,
                 tipo=tipo,
                 categoria=categoria,
@@ -309,7 +326,11 @@ def nova_movimentacao(request):
 
 @login_required(login_url="login")
 def editar_movimentacao(request, movimentacao_id):
-    movimentacao = get_object_or_404(Movimentacao, id=movimentacao_id)
+    movimentacao = get_object_or_404(
+        Movimentacao,
+        id=movimentacao_id,
+        usuario=request.user,
+    )
     categorias = Categoria.objects.all().order_by("tipo", "nome")
     erro = None
 
@@ -341,7 +362,11 @@ def editar_movimentacao(request, movimentacao_id):
 
 @login_required(login_url="login")
 def excluir_movimentacao(request, movimentacao_id):
-    movimentacao = get_object_or_404(Movimentacao, id=movimentacao_id)
+    movimentacao = get_object_or_404(
+        Movimentacao,
+        id=movimentacao_id,
+        usuario=request.user,
+    )
 
     if request.method == "POST":
         movimentacao.delete()
@@ -352,3 +377,159 @@ def excluir_movimentacao(request, movimentacao_id):
     }
 
     return render(request, "core/excluir_movimentacao.html", contexto)
+
+
+@user_passes_test(usuario_pode_gerenciar_usuarios, login_url="dashboard")
+def listar_usuarios(request):
+    usuarios = usuarios_gerenciaveis_por(request.user).order_by(
+        "-is_superuser",
+        "-is_staff",
+        "username",
+    )
+
+    contexto = {
+        "usuarios": usuarios,
+    }
+
+    return render(request, "core/listar_usuarios.html", contexto)
+
+
+@user_passes_test(usuario_pode_gerenciar_usuarios, login_url="dashboard")
+def novo_usuario(request):
+    erro = None
+
+    if request.method == "POST":
+        username = request.POST.get("username")
+        first_name = request.POST.get("first_name")
+        last_name = request.POST.get("last_name")
+        email = request.POST.get("email")
+        password1 = request.POST.get("password1")
+        password2 = request.POST.get("password2")
+        perfil = request.POST.get("perfil")
+
+        if not username:
+            erro = "Informe o nome de usuário."
+
+        elif User.objects.filter(username=username).exists():
+            erro = "Já existe um usuário com esse nome."
+
+        elif not password1 or not password2:
+            erro = "Informe e confirme a senha."
+
+        elif password1 != password2:
+            erro = "As senhas não conferem."
+
+        elif perfil == "admin" and not request.user.is_superuser:
+            erro = "Somente o dono/root pode criar outro administrador."
+
+        else:
+            is_staff = perfil == "admin"
+
+            User.objects.create_user(
+                username=username,
+                first_name=first_name,
+                last_name=last_name,
+                email=email,
+                password=password1,
+                is_staff=is_staff,
+                is_superuser=False,
+                is_active=True,
+            )
+
+            return redirect("listar_usuarios")
+
+    contexto = {
+        "erro": erro,
+    }
+
+    return render(request, "core/novo_usuario.html", contexto)
+
+
+@user_passes_test(usuario_pode_gerenciar_usuarios, login_url="dashboard")
+def editar_usuario(request, usuario_id):
+    usuario_alvo = get_object_or_404(
+        usuarios_gerenciaveis_por(request.user),
+        id=usuario_id,
+    )
+
+    erro = None
+
+    if request.method == "POST":
+        username = request.POST.get("username")
+        first_name = request.POST.get("first_name")
+        last_name = request.POST.get("last_name")
+        email = request.POST.get("email")
+        perfil = request.POST.get("perfil")
+        password1 = request.POST.get("password1")
+        password2 = request.POST.get("password2")
+
+        if not username:
+            erro = "Informe o nome de usuário."
+
+        elif User.objects.filter(username=username).exclude(id=usuario_alvo.id).exists():
+            erro = "Já existe outro usuário com esse nome."
+
+        elif password1 or password2:
+            if password1 != password2:
+                erro = "As senhas não conferem."
+
+        if erro is None:
+            usuario_alvo.username = username
+            usuario_alvo.first_name = first_name
+            usuario_alvo.last_name = last_name
+            usuario_alvo.email = email
+
+            if usuario_alvo.is_superuser:
+                usuario_alvo.is_staff = True
+
+            elif request.user.is_superuser:
+                usuario_alvo.is_staff = perfil == "admin"
+
+            else:
+                usuario_alvo.is_staff = False
+
+            if password1:
+                usuario_alvo.set_password(password1)
+
+            usuario_alvo.save()
+
+            return redirect("listar_usuarios")
+
+    contexto = {
+        "usuario_alvo": usuario_alvo,
+        "erro": erro,
+    }
+
+    return render(request, "core/editar_usuario.html", contexto)
+
+
+@user_passes_test(usuario_pode_gerenciar_usuarios, login_url="dashboard")
+def alterar_status_usuario(request, usuario_id, acao):
+    usuario_alvo = get_object_or_404(
+        usuarios_gerenciaveis_por(request.user),
+        id=usuario_id,
+    )
+
+    erro = None
+
+    if usuario_alvo == request.user:
+        erro = "Você não pode alterar o status do próprio usuário."
+
+    elif usuario_alvo.is_superuser:
+        erro = "O usuário root/dono não pode ser desativado por esta tela."
+
+    elif acao not in ["ativar", "desativar"]:
+        erro = "Ação inválida."
+
+    elif request.method == "POST":
+        usuario_alvo.is_active = acao == "ativar"
+        usuario_alvo.save()
+        return redirect("listar_usuarios")
+
+    contexto = {
+        "usuario_alvo": usuario_alvo,
+        "acao": acao,
+        "erro": erro,
+    }
+
+    return render(request, "core/alterar_status_usuario.html", contexto)

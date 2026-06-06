@@ -22,6 +22,10 @@
                     <a class="nav-link" href="{% url 'listar_movimentacoes' %}">Movimentações</a>
                     <a class="nav-link" href="{% url 'nova_movimentacao' %}">Nova Movimentação</a>
                     <a class="nav-link" href="{% url 'calcular_financas' %}">Calcular Finanças</a>
+
+                    {% if user.is_staff or user.is_superuser %}
+                        <a class="nav-link" href="{% url 'listar_usuarios' %}">Usuários</a>
+                    {% endif %}
                 {% endif %}
             </div>
 

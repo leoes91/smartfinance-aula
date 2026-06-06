@@ -1,3 +1,4 @@
+from django.contrib.auth.models import User
 from django.db import models
 from django.utils import timezone
 
@@ -21,6 +22,13 @@ class Movimentacao(models.Model):
         ("despesa", "Despesa"),
     ]
 
+    usuario = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="movimentacoes",
+        null=True,
+        blank=True,
+    )
     descricao = models.CharField(max_length=100)
     tipo = models.CharField(max_length=10, choices=TIPO_CHOICES)
     categoria = models.ForeignKey(
@@ -34,4 +42,5 @@ class Movimentacao(models.Model):
     data = models.DateField(default=timezone.localdate)
 
     def __str__(self):
-        return f"{self.descricao} - {self.tipo} - R$ {self.valor}"
+        usuario = self.usuario.username if self.usuario else "Sem usuário"
+        return f"{self.descricao} - {self.tipo} - R$ {self.valor} - {usuario}"

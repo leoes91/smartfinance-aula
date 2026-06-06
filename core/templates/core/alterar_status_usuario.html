@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Alterar Status | SmartFinance AI{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Alterar Status do Usuário</h2>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+
+        {% if erro %}
+            <div class="alert alert-danger">
+                {{ erro }}
+            </div>
+
+            <a href="{% url 'listar_usuarios' %}" class="btn btn-secondary">
+                Voltar
+            </a>
+        {% else %}
+
+            {% if acao == "desativar" %}
+                <div class="alert alert-warning">
+                    Tem certeza que deseja desativar este usuário?
+                </div>
+            {% else %}
+                <div class="alert alert-info">
+                    Tem certeza que deseja ativar este usuário?
+                </div>
+            {% endif %}
+
+            <p><strong>Usuário:</strong> {{ usuario_alvo.username }}</p>
+            <p><strong>Nome:</strong> {{ usuario_alvo.first_name }} {{ usuario_alvo.last_name }}</p>
+            <p><strong>E-mail:</strong> {{ usuario_alvo.email }}</p>
+
+            <form method="post">
+                {% csrf_token %}
+
+                {% if acao == "desativar" %}
+                    <button type="submit" class="btn btn-danger">
+                        Sim, desativar
+                    </button>
+                {% else %}
+                    <button type="submit" class="btn btn-success">
+                        Sim, ativar
+                    </button>
+                {% endif %}
+
+                <a href="{% url 'listar_usuarios' %}" class="btn btn-secondary">
+                    Cancelar
+                </a>
+            </form>
+
+        {% endif %}
+
+    </div>
+</div>
+{% endblock %}
