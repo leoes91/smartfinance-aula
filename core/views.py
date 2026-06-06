@@ -1,6 +1,6 @@
 import json
 from calendar import monthrange
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db.models import Sum
@@ -26,6 +26,16 @@ def converter_valor_brasileiro(valor):
         return Decimal(valor)
     except InvalidOperation:
         raise ValueError("Valor inválido")
+
+
+def converter_data_formulario(valor):
+    if not valor:
+        return timezone.localdate()
+
+    try:
+        return datetime.strptime(valor, "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError("Data inválida")
 
 
 def subtrair_meses(data, quantidade_meses):
@@ -225,6 +235,7 @@ def listar_movimentacoes(request):
 def nova_movimentacao(request):
     erro = None
     categorias = Categoria.objects.all().order_by("tipo", "nome")
+    data_padrao = timezone.localdate()
 
     if request.method == "POST":
         try:
@@ -233,22 +244,25 @@ def nova_movimentacao(request):
             categoria = get_object_or_404(Categoria, id=categoria_id)
             tipo = categoria.tipo
             valor = converter_valor_brasileiro(request.POST.get("valor"))
+            data = converter_data_formulario(request.POST.get("data"))
 
             Movimentacao.objects.create(
                 descricao=descricao,
                 tipo=tipo,
                 categoria=categoria,
                 valor=valor,
+                data=data,
             )
 
             return redirect("listar_movimentacoes")
 
         except ValueError:
-            erro = "Valor inválido. Informe um número válido."
+            erro = "Valor ou data inválida. Verifique os dados informados."
 
     contexto = {
         "erro": erro,
         "categorias": categorias,
+        "data_padrao": data_padrao,
     }
 
     return render(request, "core/nova_movimentacao.html", contexto)
@@ -268,12 +282,13 @@ def editar_movimentacao(request, movimentacao_id):
             movimentacao.tipo = categoria.tipo
             movimentacao.categoria = categoria
             movimentacao.valor = converter_valor_brasileiro(request.POST.get("valor"))
+            movimentacao.data = converter_data_formulario(request.POST.get("data"))
             movimentacao.save()
 
             return redirect("listar_movimentacoes")
 
         except ValueError:
-            erro = "Valor inválido. Informe um número válido."
+            erro = "Valor ou data inválida. Verifique os dados informados."
 
     contexto = {
         "movimentacao": movimentacao,

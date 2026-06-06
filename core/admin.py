@@ -14,3 +14,4 @@ class MovimentacaoAdmin(admin.ModelAdmin):
     list_display = ("descricao", "tipo", "categoria", "valor", "data")
     list_filter = ("tipo", "categoria", "data")
     search_fields = ("descricao",)
+    date_hierarchy = "data"

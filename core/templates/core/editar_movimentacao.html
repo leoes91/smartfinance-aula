@@ -40,6 +40,11 @@
                 <input type="text" name="valor" class="form-control" value="{{ movimentacao.valor|floatformat:2 }}" placeholder="Ex: 1.000,50" required>
             </div>
 
+            <div class="mb-3">
+                <label class="form-label">Data</label>
+                <input type="date" name="data" class="form-control" value="{{ movimentacao.data|date:'Y-m-d' }}" required>
+            </div>
+
             <button type="submit" class="btn btn-primary">
                 Salvar Alterações
             </button>
