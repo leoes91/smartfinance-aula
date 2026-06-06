@@ -87,36 +87,65 @@ def dashboard(request):
         .order_by("categoria__nome", "descricao")
     )
 
+    receitas_grafico = (
+        Movimentacao.objects
+        .filter(tipo="receita")
+        .values("categoria__nome")
+        .annotate(total=Sum("valor"))
+        .order_by("categoria__nome")
+    )
+
+    despesas_grafico = (
+        Movimentacao.objects
+        .filter(tipo="despesa")
+        .values("categoria__nome")
+        .annotate(total=Sum("valor"))
+        .order_by("categoria__nome")
+    )
+
     receitas_labels = [
         item["categoria__nome"] or "Sem categoria"
-        for item in receitas_por_categoria
+        for item in receitas_grafico
     ]
 
     receitas_valores = [
         float(item["total"])
-        for item in receitas_por_categoria
+        for item in receitas_grafico
     ]
 
     despesas_labels = [
         item["categoria__nome"] or "Sem categoria"
-        for item in despesas_por_categoria
+        for item in despesas_grafico
     ]
 
     despesas_valores = [
         float(item["total"])
-        for item in despesas_por_categoria
+        for item in despesas_grafico
+    ]
+
+    resumo_labels = ["Receitas", "Despesas", "Saldo"]
+    resumo_valores = [
+        float(total_receitas),
+        float(total_despesas),
+        float(saldo_atual),
     ]
 
     contexto = {
         "total_receitas": total_receitas,
         "total_despesas": total_despesas,
         "saldo_atual": saldo_atual,
+
         "receitas_por_categoria": receitas_por_categoria,
         "despesas_por_categoria": despesas_por_categoria,
+
         "receitas_labels": json.dumps(receitas_labels),
         "receitas_valores": json.dumps(receitas_valores),
+
         "despesas_labels": json.dumps(despesas_labels),
         "despesas_valores": json.dumps(despesas_valores),
+
+        "resumo_labels": json.dumps(resumo_labels),
+        "resumo_valores": json.dumps(resumo_valores),
     }
 
     return render(request, "core/dashboard.html", contexto)
