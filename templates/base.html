@@ -27,13 +27,36 @@
             background-color: #e9ecef;
         }
 
-        .sidebar-section-title {
-            font-size: 12px;
+        .sidebar-toggle {
+            width: 100%;
+            border: none;
+            background: transparent;
             color: #6c757d;
             text-transform: uppercase;
+            font-size: 12px;
+            font-weight: 700;
             margin-top: 14px;
             margin-bottom: 6px;
-            font-weight: 700;
+            padding: 6px 8px;
+            text-align: left;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sidebar-toggle:hover {
+            background-color: #e9ecef;
+            color: #212529;
+        }
+
+        .sidebar-toggle-icon {
+            font-size: 12px;
+            transition: transform 0.2s ease;
+        }
+
+        .sidebar-toggle.open .sidebar-toggle-icon {
+            transform: rotate(180deg);
         }
 
         .sidebar-submenu {
@@ -41,6 +64,11 @@
             border-left: 2px solid #e9ecef;
             padding-left: 10px;
             margin-bottom: 8px;
+            display: none;
+        }
+
+        .sidebar-submenu.open {
+            display: block;
         }
 
         .sidebar-submenu .nav-link {
@@ -219,11 +247,14 @@
                         Relatórios
                     </a>
 
-                    <div class="sidebar-section-title">
-                        Movimentações
-                    </div>
+                    <button type="button"
+                            class="sidebar-toggle"
+                            data-target="submenu-movimentacoes">
+                        <span>Movimentações</span>
+                        <span class="sidebar-toggle-icon">▼</span>
+                    </button>
 
-                    <div class="sidebar-submenu">
+                    <div id="submenu-movimentacoes" class="sidebar-submenu">
                         <a class="nav-link" href="{% url 'listar_movimentacoes' %}">
                             Listar
                         </a>
@@ -237,11 +268,14 @@
                         Categorias
                     </a>
 
-                    <div class="sidebar-section-title">
-                        Importar
-                    </div>
+                    <button type="button"
+                            class="sidebar-toggle"
+                            data-target="submenu-importar">
+                        <span>Importar</span>
+                        <span class="sidebar-toggle-icon">▼</span>
+                    </button>
 
-                    <div class="sidebar-submenu">
+                    <div id="submenu-importar" class="sidebar-submenu">
                         <a class="nav-link" href="{% url 'importar_movimentacoes' %}">
                             Novo arquivo
                         </a>
@@ -262,13 +296,18 @@
                     {% if user.is_staff or user.is_superuser %}
                         <hr>
 
-                        <h6 class="text-muted text-uppercase mb-2">
-                            Administração
-                        </h6>
+                        <button type="button"
+                                class="sidebar-toggle"
+                                data-target="submenu-administracao">
+                            <span>Administração</span>
+                            <span class="sidebar-toggle-icon">▼</span>
+                        </button>
 
-                        <a class="nav-link" href="{% url 'listar_usuarios' %}">
-                            Usuários
-                        </a>
+                        <div id="submenu-administracao" class="sidebar-submenu">
+                            <a class="nav-link" href="{% url 'listar_usuarios' %}">
+                                Usuários
+                            </a>
+                        </div>
                     {% endif %}
                 </nav>
             </aside>
@@ -360,6 +399,36 @@
 
         <script>
             document.addEventListener("DOMContentLoaded", function () {
+                const menuToggles = document.querySelectorAll(".sidebar-toggle");
+
+                menuToggles.forEach(function (toggle) {
+                    const targetId = toggle.dataset.target;
+                    const submenu = document.getElementById(targetId);
+                    const storageKey = "smartfinance_" + targetId;
+
+                    if (!submenu) {
+                        return;
+                    }
+
+                    const estadoSalvo = localStorage.getItem(storageKey);
+
+                    if (estadoSalvo === "open") {
+                        submenu.classList.add("open");
+                        toggle.classList.add("open");
+                    }
+
+                    toggle.addEventListener("click", function () {
+                        submenu.classList.toggle("open");
+                        toggle.classList.toggle("open");
+
+                        if (submenu.classList.contains("open")) {
+                            localStorage.setItem(storageKey, "open");
+                        } else {
+                            localStorage.setItem(storageKey, "closed");
+                        }
+                    });
+                });
+
                 const button = document.getElementById("floating-ai-button");
                 const panel = document.getElementById("floating-ai-panel");
                 const closeButton = document.getElementById("floating-ai-close");
