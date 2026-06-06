@@ -126,8 +126,10 @@ SmartFinance/
 ### 1. Entrar na pasta do projeto
 
 ```powershell
-cd D:\Users\Leonardo\Documents\SmartFinance
+cd <CAMINHO_DO_PROJETO>
 ```
+
+> Substitua `<CAMINHO_DO_PROJETO>` pelo diretório onde o projeto foi clonado ou criado no seu ambiente.
 
 ### 2. Ativar o ambiente virtual
 
