@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import Movimentacao
+from decimal import Decimal, InvalidOperation
 
 
 
@@ -71,7 +72,7 @@ def nova_movimentacao(request):
         try:
             descricao = request.POST.get("descricao")
             tipo = request.POST.get("tipo")
-            valor = request.POST.get("valor")
+            valor = converter_valor_brasileiro(request.POST.get("valor"))
 
             Movimentacao.objects.create(
                 descricao=descricao,
@@ -97,7 +98,7 @@ def editar_movimentacao(request, movimentacao_id):
         try:
             movimentacao.descricao = request.POST.get("descricao")
             movimentacao.tipo = request.POST.get("tipo")
-            movimentacao.valor = request.POST.get("valor")
+            movimentacao.valor = converter_valor_brasileiro(request.POST.get("valor"))
             movimentacao.save()
 
             return redirect("listar_movimentacoes")
@@ -111,3 +112,15 @@ def editar_movimentacao(request, movimentacao_id):
     }
 
     return render(request, "core/editar_movimentacao.html", contexto)
+def converter_valor_brasileiro(valor):
+    if valor is None:
+        return None
+
+    valor = valor.strip()
+    valor = valor.replace(".", "")
+    valor = valor.replace(",", ".")
+
+    try:
+        return Decimal(valor)
+    except InvalidOperation:
+        raise ValueError("Valor inválido")
