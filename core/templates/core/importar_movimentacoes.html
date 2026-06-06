@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Importar Movimentações | SmartFinance AI{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Importar Movimentações</h2>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+
+        {% if resultado %}
+            <div class="alert alert-success">
+                {{ resultado }}
+            </div>
+        {% endif %}
+
+        {% if erros %}
+            <div class="alert alert-warning">
+                <strong>Ocorreram problemas na leitura do arquivo:</strong>
+
+                <ul class="mb-0">
+                    {% for erro in erros %}
+                        <li>{{ erro }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <div class="mb-3">
+                <label class="form-label">Tipo de importação</label>
+                <select name="tipo_extrato" class="form-select" required>
+                    <option value="automatico">Detectar automaticamente</option>
+                    <option value="conta_corrente">Extrato de conta corrente</option>
+                    <option value="cartao_credito">Extrato de cartão de crédito</option>
+                </select>
+
+                <div class="form-text">
+                    Para cartão de crédito, os lançamentos serão tratados como despesas, exceto estornos detectados.
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Arquivo CSV</label>
+                <input type="file" name="arquivo" class="form-control" accept=".csv" required>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Categoria padrão para receitas</label>
+                    <select name="categoria_receita" class="form-select">
+                        <option value="">Criar/usar categoria Importação</option>
+
+                        {% for categoria in categorias_receita %}
+                            <option value="{{ categoria.id }}">
+                                {{ categoria.nome }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Categoria padrão para despesas</label>
+                    <select name="categoria_despesa" class="form-select">
+                        <option value="">Criar/usar categoria Importação</option>
+
+                        {% for categoria in categorias_despesa %}
+                            <option value="{{ categoria.id }}">
+                                {{ categoria.nome }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                Ler arquivo e pré-visualizar
+            </button>
+
+            <a href="{% url 'listar_movimentacoes' %}" class="btn btn-secondary">
+                Cancelar
+            </a>
+        </form>
+
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h4>Formatos aceitos nesta etapa</h4>
+
+        <p>
+            Nesta versão, o SmartFinance lê arquivos CSV com cabeçalhos comuns de bancos e cartões.
+        </p>
+
+        <pre class="bg-light p-3 border rounded">data;descricao;valor
+06/06/2026;Salário;10000,00
+06/06/2026;Mercado;-850,50
+06/06/2026;Internet;-120,00</pre>
+
+        <p class="mb-0">
+            O sistema tenta reconhecer colunas como:
+            <strong>data</strong>, <strong>date</strong>, <strong>descrição</strong>,
+            <strong>histórico</strong>, <strong>lançamento</strong>, <strong>description</strong>,
+            <strong>valor</strong>, <strong>amount</strong>, <strong>débito</strong> e <strong>crédito</strong>.
+        </p>
+    </div>
+</div>
+{% endblock %}
