@@ -43,8 +43,22 @@
             </div>
 
             <div class="mb-3">
-                <label class="form-label">Arquivo CSV</label>
-                <input type="file" name="arquivo" class="form-control" accept=".csv" required>
+                <label class="form-label">Arquivo</label>
+                <input type="file" name="arquivo" class="form-control" accept=".csv,.pdf" required>
+
+                <div class="form-text">
+                    Formatos aceitos nesta etapa: CSV e PDF com texto selecionável.
+                    PDF escaneado ou imagem ainda não entra nesta fase.
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Senha do PDF, se houver</label>
+                <input type="password" name="senha_pdf" class="form-control" placeholder="Deixe em branco se o PDF não tiver senha">
+
+                <div class="form-text">
+                    Use este campo apenas para PDFs protegidos por senha.
+                </div>
             </div>
 
             <div class="row">
@@ -92,19 +106,27 @@
         <h4>Formatos aceitos nesta etapa</h4>
 
         <p>
-            Nesta versão, o SmartFinance lê arquivos CSV com cabeçalhos comuns de bancos e cartões.
+            O SmartFinance tenta ler arquivos CSV, PDFs com texto selecionável e PDFs protegidos por senha,
+            desde que a senha correta seja informada.
         </p>
+
+        <h5>CSV exemplo</h5>
 
         <pre class="bg-light p-3 border rounded">data;descricao;valor
 06/06/2026;Salário;10000,00
 06/06/2026;Mercado;-850,50
 06/06/2026;Internet;-120,00</pre>
 
+        <h5>PDF exemplo</h5>
+
+        <pre class="bg-light p-3 border rounded">05 JUN Mercado Central R$ 150,75
+06 JUN Pix recebido R$ 500,00
+07 JUN Uber R$ 32,90</pre>
+
         <p class="mb-0">
-            O sistema tenta reconhecer colunas como:
-            <strong>data</strong>, <strong>date</strong>, <strong>descrição</strong>,
-            <strong>histórico</strong>, <strong>lançamento</strong>, <strong>description</strong>,
-            <strong>valor</strong>, <strong>amount</strong>, <strong>débito</strong> e <strong>crédito</strong>.
+            Para bancos como Nubank, Itaú, Banco do Brasil, Bradesco, Santander e outros,
+            o reconhecimento depende do layout do arquivo. Se o PDF tiver texto selecionável,
+            o sistema tentará extrair data, descrição e valor automaticamente.
         </p>
     </div>
 </div>

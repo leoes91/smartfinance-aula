@@ -41,6 +41,22 @@ class Movimentacao(models.Model):
     valor = models.DecimalField(max_digits=10, decimal_places=2)
     data = models.DateField(default=timezone.localdate)
 
+    lote_importacao = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+    origem_importacao = models.CharField(
+        max_length=150,
+        null=True,
+        blank=True,
+    )
+    importado_em = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
     def __str__(self):
         usuario = self.usuario.username if self.usuario else "Sem usuário"
         return f"{self.descricao} - {self.tipo} - R$ {self.valor} - {usuario}"

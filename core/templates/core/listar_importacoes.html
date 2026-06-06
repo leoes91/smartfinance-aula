@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load formatadores %}
+
+{% block title %}Importações | SmartFinance AI{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Importações Realizadas</h2>
+
+    <a href="{% url 'importar_movimentacoes' %}" class="btn btn-primary">
+        Nova Importação
+    </a>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+
+        <table class="table table-striped table-hover">
+            <thead>
+                <tr>
+                    <th>Importado em</th>
+                    <th>Origem</th>
+                    <th>Período</th>
+                    <th>Qtd.</th>
+                    <th>Total</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for item in importacoes %}
+                    <tr>
+                        <td>
+                            {% if item.importado_em %}
+                                {{ item.importado_em|date:"d/m/Y H:i" }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                        <td>{{ item.origem_importacao }}</td>
+
+                        <td>
+                            {{ item.primeira_data|date:"d/m/Y" }}
+                            até
+                            {{ item.ultima_data|date:"d/m/Y" }}
+                        </td>
+
+                        <td>{{ item.total_movimentacoes }}</td>
+
+                        <td>{{ item.valor_total|moeda_br }}</td>
+
+                        <td>
+                            <a href="{% url 'excluir_importacao' item.lote_importacao %}" class="btn btn-sm btn-danger">
+                                Excluir lote
+                            </a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            Nenhum lote de importação registrado.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+    </div>
+</div>
+{% endblock %}

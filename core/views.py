@@ -3,6 +3,7 @@ import io
 import json
 import re
 import unicodedata
+import uuid
 from calendar import monthrange
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -10,7 +11,7 @@ from decimal import Decimal, InvalidOperation
 from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User
-from django.db.models import Sum
+from django.db.models import Count, Max, Min, Sum
 from django.http import HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
@@ -47,7 +48,9 @@ def converter_valor_brasileiro(valor):
         raise ValueError("Valor inválido")
 
     valor = (
-        valor.replace("R$", "")
+        valor.replace("−", "-")
+        .replace("–", "-")
+        .replace("R$", "")
         .replace("$", "")
         .replace("€", "")
         .replace("£", "")
@@ -55,7 +58,11 @@ def converter_valor_brasileiro(valor):
         .replace("\xa0", "")
     )
 
-    negativo = valor.startswith("-") or (valor.startswith("(") and valor.endswith(")"))
+    negativo = (
+        valor.startswith("-")
+        or valor.endswith("-")
+        or (valor.startswith("(") and valor.endswith(")"))
+    )
 
     valor = valor.replace("-", "")
     valor = valor.replace("(", "").replace(")", "")
@@ -128,6 +135,91 @@ def converter_data_importacao(valor):
     for formato in formatos:
         try:
             return datetime.strptime(valor, formato).date()
+        except ValueError:
+            pass
+
+    raise ValueError("Data inválida")
+
+
+def mapa_meses():
+    return {
+        "jan": 1,
+        "janeiro": 1,
+        "feb": 2,
+        "fev": 2,
+        "fevereiro": 2,
+        "mar": 3,
+        "marco": 3,
+        "abr": 4,
+        "abril": 4,
+        "apr": 4,
+        "mai": 5,
+        "maio": 5,
+        "may": 5,
+        "jun": 6,
+        "junho": 6,
+        "jul": 7,
+        "julho": 7,
+        "ago": 8,
+        "agosto": 8,
+        "aug": 8,
+        "set": 9,
+        "setembro": 9,
+        "sep": 9,
+        "out": 10,
+        "outubro": 10,
+        "oct": 10,
+        "nov": 11,
+        "novembro": 11,
+        "dez": 12,
+        "dezembro": 12,
+        "dec": 12,
+    }
+
+
+def converter_data_pdf(valor, ano_referencia=None):
+    valor_original = str(valor or "").strip()
+    valor_normalizado = normalizar_texto(valor_original)
+    meses = mapa_meses()
+
+    try:
+        return converter_data_importacao(valor_original)
+    except ValueError:
+        pass
+
+    ano = ano_referencia or timezone.localdate().year
+
+    resultado_dd_mm = re.fullmatch(r"(\d{1,2})/(\d{1,2})", valor_original)
+
+    if resultado_dd_mm:
+        dia = int(resultado_dd_mm.group(1))
+        mes = int(resultado_dd_mm.group(2))
+
+        try:
+            return datetime(ano, mes, dia).date()
+        except ValueError:
+            raise ValueError("Data inválida")
+
+    partes = valor_normalizado.split("_")
+
+    if len(partes) >= 3:
+        try:
+            dia = int(partes[0])
+            mes = meses.get(partes[1])
+            ano_texto = int(partes[2])
+
+            if mes:
+                return datetime(ano_texto, mes, dia).date()
+        except ValueError:
+            pass
+
+    if len(partes) >= 2:
+        try:
+            dia = int(partes[0])
+            mes = meses.get(partes[1])
+
+            if mes:
+                return datetime(ano, mes, dia).date()
         except ValueError:
             pass
 
@@ -217,6 +309,53 @@ def detectar_tipo_por_texto(tipo_texto):
 
     if tipo_texto in despesas:
         return "despesa"
+
+    return None
+
+
+def detectar_tipo_por_descricao(descricao):
+    texto = normalizar_texto(descricao)
+
+    palavras_receita = [
+        "pix_recebido",
+        "transferencia_recebida",
+        "ted_recebida",
+        "doc_recebido",
+        "deposito",
+        "salario",
+        "recebimento",
+        "credito",
+        "estorno",
+        "refund",
+        "cashback",
+    ]
+
+    palavras_despesa = [
+        "compra",
+        "pix_enviado",
+        "transferencia_enviada",
+        "debito",
+        "boleto",
+        "fatura",
+        "saque",
+        "tarifa",
+        "iof",
+        "uber",
+        "ifood",
+        "mercado",
+        "supermercado",
+        "posto",
+        "restaurante",
+        "lanchonete",
+    ]
+
+    for palavra in palavras_receita:
+        if palavra in texto:
+            return "receita"
+
+    for palavra in palavras_despesa:
+        if palavra in texto:
+            return "despesa"
 
     return None
 
@@ -327,10 +466,9 @@ def montar_lancamento_importado(
     tipo_detectado = detectar_tipo_por_texto(tipo_texto)
 
     if tipo_extrato == "cartao_credito":
-        texto_descricao = normalizar_texto(descricao)
-        texto_tipo = normalizar_texto(tipo_texto)
+        tipo_por_descricao = detectar_tipo_por_descricao(descricao)
 
-        if "estorno" in texto_descricao or "estorno" in texto_tipo or "refund" in texto_tipo:
+        if tipo_por_descricao == "receita":
             tipo = "receita"
         else:
             tipo = "despesa"
@@ -358,11 +496,20 @@ def montar_lancamento_importado(
         if tipo_detectado:
             tipo = tipo_detectado
             valor = abs(valor)
+
         elif valor < 0:
             tipo = "despesa"
             valor = abs(valor)
+
         else:
-            tipo = "receita"
+            tipo_por_descricao = detectar_tipo_por_descricao(descricao)
+
+            if tipo_por_descricao:
+                tipo = tipo_por_descricao
+            else:
+                tipo = "receita"
+
+            valor = abs(valor)
 
     else:
         raise ValueError("Valor inválido")
@@ -392,6 +539,465 @@ def montar_lancamento_importado(
         "valor": str(valor),
         "duplicado": duplicado,
     }
+
+
+def extrair_texto_pdf(arquivo, senha_pdf=None):
+    try:
+        import pdfplumber
+    except ImportError:
+        raise ValueError("Biblioteca pdfplumber não instalada. Execute: pip install pdfplumber")
+
+    conteudo = arquivo.read()
+    textos = []
+
+    try:
+        with pdfplumber.open(io.BytesIO(conteudo), password=senha_pdf or "") as pdf:
+            for pagina in pdf.pages:
+                texto = pagina.extract_text() or ""
+
+                if texto:
+                    textos.append(texto)
+
+    except Exception:
+        if senha_pdf:
+            raise ValueError("Não foi possível abrir o PDF. Verifique se a senha informada está correta.")
+
+        raise ValueError("Não foi possível ler o PDF. Se ele estiver protegido, informe a senha.")
+
+    texto_final = "\n".join(textos).strip()
+
+    if not texto_final:
+        raise ValueError("O PDF não possui texto extraível. Pode ser um PDF escaneado/imagem.")
+
+    return texto_final
+
+
+def localizar_data_na_linha(linha):
+    padroes = [
+        r"\b\d{2}/\d{2}/\d{4}\b",
+        r"\b\d{2}/\d{2}/\d{2}\b",
+        r"\b\d{1,2}/\d{1,2}\b",
+        r"\b\d{4}-\d{2}-\d{2}\b",
+        r"\b\d{1,2}\s+(?:jan|janeiro|fev|fevereiro|mar|março|marco|abr|abril|mai|maio|jun|junho|jul|julho|ago|agosto|set|setembro|out|outubro|nov|novembro|dez|dezembro|feb|apr|may|aug|sep|oct|dec)\s+\d{4}\b",
+        r"\b\d{1,2}\s+(?:jan|janeiro|fev|fevereiro|mar|março|marco|abr|abril|mai|maio|jun|junho|jul|julho|ago|agosto|set|setembro|out|outubro|nov|novembro|dez|dezembro|feb|apr|may|aug|sep|oct|dec)\b",
+    ]
+
+    for padrao in padroes:
+        resultado = re.search(padrao, linha, flags=re.IGNORECASE)
+
+        if resultado:
+            return resultado.group(0)
+
+    return None
+
+
+def localizar_valor_na_linha(linha):
+    linha = str(linha or "").replace("−", "-").replace("–", "-")
+
+    padrao = (
+        r"(?:[-]\s*)?"
+        r"(?:R\$\s*)?"
+        r"\d{1,3}(?:[.\s]\d{3})*(?:,\d{2}|\.\d{2})"
+        r"\)?-?"
+        r"|"
+        r"(?:[-]\s*)?"
+        r"(?:R\$\s*)?"
+        r"\d+(?:,\d{2}|\.\d{2})"
+        r"\)?-?"
+    )
+
+    valores = re.findall(padrao, linha)
+
+    if not valores:
+        return None
+
+    return valores[-1]
+
+
+def extrair_ano_referencia_pdf(texto):
+    padroes = [
+        r"Vencimento\s+(\d{2}/\d{2}/\d{4})",
+        r"Data de vencimento:\s*(\d{1,2}\s+\w+\s+\d{4})",
+        r"FATURA\s+(\d{1,2}\s+\w+\s+\d{4})",
+        r"EMISSÃO E ENVIO\s+(\d{1,2}\s+\w+\s+\d{4})",
+        r"(\d{2}/\d{2}/\d{4})",
+        r"(\d{4}-\d{2}-\d{2})",
+        r"(\d{1,2}\s+\w+\s+\d{4})",
+    ]
+
+    for padrao in padroes:
+        resultado = re.search(padrao, texto, flags=re.IGNORECASE)
+
+        if resultado:
+            data_texto = resultado.group(1)
+
+            try:
+                return converter_data_pdf(data_texto).year
+            except ValueError:
+                pass
+
+    return timezone.localdate().year
+
+
+def detectar_tipo_extrato_pdf(texto, tipo_extrato):
+    if tipo_extrato != "automatico":
+        return tipo_extrato
+
+    texto_normalizado = normalizar_texto(texto)
+
+    sinais_cartao = [
+        "fatura",
+        "cartao",
+        "cartao_de_credito",
+        "ourocard",
+        "nubank",
+        "transacoes_de",
+        "lancamentos_nesta_fatura",
+    ]
+
+    for sinal in sinais_cartao:
+        if sinal in texto_normalizado:
+            return "cartao_credito"
+
+    return "conta_corrente"
+
+
+def linha_indica_inicio_transacoes(linha):
+    texto = normalizar_texto(linha)
+
+    indicadores = [
+        "lancamentos_nesta_fatura",
+        "transacoes_de",
+        "transacoes",
+    ]
+
+    for indicador in indicadores:
+        if indicador in texto:
+            return True
+
+    return False
+
+
+def deve_parar_transacoes_pdf(linha):
+    texto = normalizar_texto(linha)
+
+    indicadores = [
+        "parcelamentos_proxima_fatura",
+        "total_parcelado_para_proxima_fatura",
+        "pagamentos_e_financiamentos",
+        "conheca_os_beneficios",
+        "fale_conosco",
+        "central_de_atendimento",
+    ]
+
+    for indicador in indicadores:
+        if indicador in texto:
+            return True
+
+    return False
+
+
+def deve_ignorar_linha_pdf(linha, tipo_extrato):
+    texto = normalizar_texto(linha)
+
+    if not texto:
+        return True
+
+    termos_ignorados = [
+        "data_descricao_pais_valor",
+        "data_descricao_valor",
+        "pagina",
+        "leonardo_do_espirito",
+        "leonardo_e_s_silva",
+        "fatura",
+        "emissao_e_envio",
+        "resumo_da_fatura",
+        "resumo_da_fatura_atual",
+        "opcoes_de_pagamento",
+        "pagamento_minimo",
+        "pagamento_total_da_fatura",
+        "pagar_o_valor_total",
+        "parcele_a_sua_fatura",
+        "pagamento_minimo_de",
+        "limite",
+        "limites_disponiveis",
+        "valor_maximo_para_transacoes",
+        "iof_de_compras_internacionais",
+        "total_de_compras_de_todos_os_cartoes",
+        "outros_lancamentos",
+        "total_a_pagar_r",
+        "subtotal",
+        "us_0_00",
+    ]
+
+    for termo in termos_ignorados:
+        if texto.startswith(termo):
+            return True
+
+    if tipo_extrato == "cartao_credito":
+        termos_cartao_ignorados = [
+            "pgto",
+            "pagamento_recebido",
+            "pagamentos_creditos",
+            "pagamentos_e_financiamentos",
+            "pagamento_em",
+            "saldo_restante_da_fatura_anterior",
+            "fatura_anterior",
+        ]
+
+        for termo in termos_cartao_ignorados:
+            if termo in texto:
+                return True
+
+    return False
+
+
+def extrair_linhas_transacoes_pdf(texto):
+    linhas = [
+        linha.strip()
+        for linha in texto.splitlines()
+        if linha.strip()
+    ]
+
+    linhas_transacoes = []
+    em_transacoes = False
+
+    for linha in linhas:
+        if linha_indica_inicio_transacoes(linha):
+            em_transacoes = True
+            continue
+
+        if not em_transacoes:
+            continue
+
+        if deve_parar_transacoes_pdf(linha):
+            break
+
+        linhas_transacoes.append(linha)
+
+    return linhas_transacoes
+
+
+def combinar_linhas_pdf_multilinha(linhas):
+    linhas_combinadas = []
+    buffer = []
+    primeira_linha_tem_valor = False
+
+    def descarregar_buffer():
+        if not buffer:
+            return
+
+        linha_combinada = " ".join(buffer).strip()
+
+        if localizar_data_na_linha(linha_combinada) and localizar_valor_na_linha(linha_combinada):
+            linhas_combinadas.append(linha_combinada)
+
+    for linha in linhas:
+        tem_data = localizar_data_na_linha(linha) is not None
+        tem_valor = localizar_valor_na_linha(linha) is not None
+
+        if tem_data:
+            descarregar_buffer()
+            buffer = [linha]
+            primeira_linha_tem_valor = tem_valor
+            continue
+
+        if buffer and not primeira_linha_tem_valor:
+            buffer.append(linha)
+
+    descarregar_buffer()
+
+    return linhas_combinadas
+
+
+def limpar_descricao_pdf(descricao):
+    descricao = re.sub(r"•+", " ", descricao)
+    descricao = re.sub(r"\*{2,}", " ", descricao)
+    descricao = re.sub(r"\b\d{4}\b", " ", descricao)
+    descricao = re.sub(r"\bBRL\s*[\d.,]+\s*=\s*USD\s*[\d.,]+", " ", descricao, flags=re.IGNORECASE)
+    descricao = re.sub(r"\bUSD\s*[\d.,]+", " ", descricao, flags=re.IGNORECASE)
+    descricao = re.sub(r"Convers[aã]o:.*", " ", descricao, flags=re.IGNORECASE)
+    descricao = re.sub(r"\b(BR|US)\b$", " ", descricao)
+    descricao = re.sub(r"\b\d{1,3}\b$", " ", descricao)
+    descricao = re.sub(r"\s+", " ", descricao)
+    return descricao.strip(" -|:")
+
+
+def montar_lancamento_pdf(
+    linha,
+    tipo_extrato,
+    categoria_receita_id,
+    categoria_despesa_id,
+    usuario,
+    ano_referencia=None,
+):
+    data_texto = localizar_data_na_linha(linha)
+    valor_texto = localizar_valor_na_linha(linha)
+
+    if not data_texto or not valor_texto:
+        raise ValueError("Linha sem data ou valor reconhecido.")
+
+    data = converter_data_pdf(data_texto, ano_referencia=ano_referencia)
+    valor_original = converter_valor_brasileiro(valor_texto)
+
+    descricao = linha
+    descricao = descricao.replace(data_texto, "")
+    descricao = descricao.replace(valor_texto, "")
+    descricao = descricao.replace("R$", "")
+    descricao = limpar_descricao_pdf(descricao)
+
+    if not descricao:
+        descricao = "Movimentação importada do PDF"
+
+    if tipo_extrato == "cartao_credito":
+        tipo_por_descricao = detectar_tipo_por_descricao(descricao)
+
+        if tipo_por_descricao == "receita":
+            tipo = "receita"
+        else:
+            tipo = "despesa"
+
+        valor = abs(valor_original)
+
+    else:
+        if valor_original < 0:
+            tipo = "despesa"
+            valor = abs(valor_original)
+
+        else:
+            tipo_por_descricao = detectar_tipo_por_descricao(descricao)
+
+            if tipo_por_descricao:
+                tipo = tipo_por_descricao
+            else:
+                tipo = "receita"
+
+            valor = abs(valor_original)
+
+    categoria = obter_categoria_importacao(
+        tipo=tipo,
+        categoria_texto="",
+        categoria_receita_id=categoria_receita_id,
+        categoria_despesa_id=categoria_despesa_id,
+    )
+
+    duplicado = Movimentacao.objects.filter(
+        usuario=usuario,
+        data=data,
+        descricao=descricao,
+        tipo=tipo,
+        valor=valor,
+    ).exists()
+
+    return {
+        "data": data.strftime("%d/%m/%Y"),
+        "data_iso": data.isoformat(),
+        "descricao": descricao,
+        "tipo": tipo,
+        "categoria_id": categoria.id,
+        "categoria_nome": categoria.nome,
+        "valor": str(valor),
+        "duplicado": duplicado,
+    }
+
+
+def gerar_preview_pdf(
+    arquivo,
+    tipo_extrato,
+    categoria_receita_id,
+    categoria_despesa_id,
+    usuario,
+    senha_pdf=None,
+):
+    texto = extrair_texto_pdf(arquivo, senha_pdf=senha_pdf)
+    tipo_extrato = detectar_tipo_extrato_pdf(texto, tipo_extrato)
+    ano_referencia = extrair_ano_referencia_pdf(texto)
+
+    preview = []
+    erros = []
+
+    linhas_transacoes = extrair_linhas_transacoes_pdf(texto)
+    linhas_combinadas = combinar_linhas_pdf_multilinha(linhas_transacoes)
+
+    for linha in linhas_combinadas:
+        if deve_ignorar_linha_pdf(linha=linha, tipo_extrato=tipo_extrato):
+            continue
+
+        try:
+            lancamento = montar_lancamento_pdf(
+                linha=linha,
+                tipo_extrato=tipo_extrato,
+                categoria_receita_id=categoria_receita_id,
+                categoria_despesa_id=categoria_despesa_id,
+                usuario=usuario,
+                ano_referencia=ano_referencia,
+            )
+
+            preview.append(lancamento)
+
+        except ValueError:
+            continue
+
+    if not preview:
+        erros.append(
+            "Não foi possível reconhecer lançamentos no PDF. "
+            "Verifique se o PDF possui texto selecionável, se a senha está correta "
+            "ou se o layout é compatível."
+        )
+
+    return preview, erros
+
+
+def gerar_preview_csv(
+    arquivo,
+    tipo_extrato,
+    categoria_receita_id,
+    categoria_despesa_id,
+    usuario,
+):
+    conteudo = arquivo.read()
+
+    try:
+        texto = conteudo.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        texto = conteudo.decode("cp1252")
+
+    amostra = texto[:4096]
+
+    try:
+        delimitador = csv.Sniffer().sniff(amostra).delimiter
+    except csv.Error:
+        delimitador = ";"
+
+    leitor = csv.DictReader(io.StringIO(texto), delimiter=delimitador)
+
+    if not leitor.fieldnames:
+        return [], ["Não foi possível identificar o cabeçalho do arquivo."]
+
+    leitor.fieldnames = [
+        normalizar_texto(campo)
+        for campo in leitor.fieldnames
+    ]
+
+    preview = []
+    erros = []
+
+    for numero_linha, linha in enumerate(leitor, start=2):
+        try:
+            lancamento = montar_lancamento_importado(
+                linha=linha,
+                tipo_extrato=tipo_extrato,
+                categoria_receita_id=categoria_receita_id,
+                categoria_despesa_id=categoria_despesa_id,
+                usuario=usuario,
+            )
+
+            preview.append(lancamento)
+
+        except ValueError as erro:
+            erros.append(f"Linha {numero_linha}: {erro}")
+
+    return preview, erros
 
 
 def subtrair_meses(data, quantidade_meses):
@@ -758,63 +1364,51 @@ def importar_movimentacoes(request):
         tipo_extrato = request.POST.get("tipo_extrato")
         categoria_receita_id = request.POST.get("categoria_receita")
         categoria_despesa_id = request.POST.get("categoria_despesa")
+        senha_pdf = request.POST.get("senha_pdf")
 
         if not arquivo:
-            erros.append("Selecione um arquivo CSV para importar.")
+            erros.append("Selecione um arquivo CSV ou PDF para importar.")
 
         else:
+            nome_arquivo = arquivo.name.lower()
+
             try:
-                conteudo = arquivo.read()
+                if nome_arquivo.endswith(".csv"):
+                    preview, erros_linhas = gerar_preview_csv(
+                        arquivo=arquivo,
+                        tipo_extrato=tipo_extrato,
+                        categoria_receita_id=categoria_receita_id,
+                        categoria_despesa_id=categoria_despesa_id,
+                        usuario=request.user,
+                    )
 
-                try:
-                    texto = conteudo.decode("utf-8-sig")
-                except UnicodeDecodeError:
-                    texto = conteudo.decode("cp1252")
+                elif nome_arquivo.endswith(".pdf"):
+                    preview, erros_linhas = gerar_preview_pdf(
+                        arquivo=arquivo,
+                        tipo_extrato=tipo_extrato,
+                        categoria_receita_id=categoria_receita_id,
+                        categoria_despesa_id=categoria_despesa_id,
+                        usuario=request.user,
+                        senha_pdf=senha_pdf,
+                    )
 
-                amostra = texto[:4096]
-
-                try:
-                    delimitador = csv.Sniffer().sniff(amostra).delimiter
-                except csv.Error:
-                    delimitador = ";"
-
-                leitor = csv.DictReader(io.StringIO(texto), delimiter=delimitador)
-
-                if not leitor.fieldnames:
-                    erros.append("Não foi possível identificar o cabeçalho do arquivo.")
                 else:
-                    leitor.fieldnames = [
-                        normalizar_texto(campo)
-                        for campo in leitor.fieldnames
-                    ]
-
                     preview = []
-                    erros_linhas = []
+                    erros_linhas = ["Formato não suportado. Envie um arquivo CSV ou PDF."]
 
-                    for numero_linha, linha in enumerate(leitor, start=2):
-                        try:
-                            lancamento = montar_lancamento_importado(
-                                linha=linha,
-                                tipo_extrato=tipo_extrato,
-                                categoria_receita_id=categoria_receita_id,
-                                categoria_despesa_id=categoria_despesa_id,
-                                usuario=request.user,
-                            )
+                if preview:
+                    request.session["importacao_preview"] = preview
+                    request.session["importacao_erros"] = erros_linhas
+                    request.session["importacao_metadados"] = {
+                        "nome_arquivo": arquivo.name,
+                        "tipo_extrato": tipo_extrato,
+                    }
+                    return redirect("confirmar_importacao")
 
-                            preview.append(lancamento)
+                erros.extend(erros_linhas)
 
-                        except ValueError as erro:
-                            erros_linhas.append(f"Linha {numero_linha}: {erro}")
-
-                    if preview:
-                        request.session["importacao_preview"] = preview
-                        request.session["importacao_erros"] = erros_linhas
-                        return redirect("confirmar_importacao")
-
-                    erros.extend(erros_linhas)
-
-                    if not erros:
-                        erros.append("Nenhuma movimentação válida foi encontrada no arquivo.")
+                if not erros:
+                    erros.append("Nenhuma movimentação válida foi encontrada no arquivo.")
 
             except Exception as erro:
                 erros.append(f"Erro ao processar arquivo: {erro}")
@@ -832,6 +1426,7 @@ def importar_movimentacoes(request):
 def confirmar_importacao(request):
     preview = request.session.get("importacao_preview", [])
     erros = request.session.get("importacao_erros", [])
+    metadados = request.session.get("importacao_metadados", {})
 
     if not preview:
         return redirect("importar_movimentacoes")
@@ -842,10 +1437,18 @@ def confirmar_importacao(request):
         if acao == "cancelar":
             request.session.pop("importacao_preview", None)
             request.session.pop("importacao_erros", None)
+            request.session.pop("importacao_metadados", None)
             return redirect("importar_movimentacoes")
 
         importadas = 0
         ignoradas = 0
+
+        lote_importacao = uuid.uuid4().hex
+        importado_em = timezone.now()
+
+        nome_arquivo = metadados.get("nome_arquivo", "Arquivo importado")
+        tipo_extrato = metadados.get("tipo_extrato", "automatico")
+        origem_importacao = f"{tipo_extrato} - {nome_arquivo}"[:150]
 
         for item in preview:
             data = datetime.strptime(item["data_iso"], "%Y-%m-%d").date()
@@ -872,12 +1475,16 @@ def confirmar_importacao(request):
                 categoria=categoria,
                 valor=valor,
                 data=data,
+                lote_importacao=lote_importacao,
+                origem_importacao=origem_importacao,
+                importado_em=importado_em,
             )
 
             importadas += 1
 
         request.session.pop("importacao_preview", None)
         request.session.pop("importacao_erros", None)
+        request.session.pop("importacao_metadados", None)
 
         categorias_receita = Categoria.objects.filter(tipo="receita").order_by("nome")
         categorias_despesa = Categoria.objects.filter(tipo="despesa").order_by("nome")
@@ -897,6 +1504,66 @@ def confirmar_importacao(request):
     }
 
     return render(request, "core/confirmar_importacao.html", contexto)
+
+
+@login_required(login_url="login")
+def listar_importacoes(request):
+    importacoes = (
+        Movimentacao.objects
+        .filter(usuario=request.user)
+        .filter(lote_importacao__isnull=False)
+        .exclude(lote_importacao="")
+        .values("lote_importacao", "origem_importacao")
+        .annotate(
+            total_movimentacoes=Count("id"),
+            valor_total=Sum("valor"),
+            primeira_data=Min("data"),
+            ultima_data=Max("data"),
+            importado_em=Max("importado_em"),
+        )
+        .order_by("-importado_em")
+    )
+
+    contexto = {
+        "importacoes": importacoes,
+    }
+
+    return render(request, "core/listar_importacoes.html", contexto)
+
+
+@login_required(login_url="login")
+def excluir_importacao(request, lote_importacao):
+    movimentacoes = (
+        Movimentacao.objects
+        .filter(usuario=request.user, lote_importacao=lote_importacao)
+        .order_by("data", "id")
+    )
+
+    if not movimentacoes.exists():
+        return redirect("listar_importacoes")
+
+    resumo = movimentacoes.aggregate(
+        total_movimentacoes=Count("id"),
+        valor_total=Sum("valor"),
+        primeira_data=Min("data"),
+        ultima_data=Max("data"),
+        importado_em=Max("importado_em"),
+    )
+
+    origem_importacao = movimentacoes.first().origem_importacao
+
+    if request.method == "POST":
+        movimentacoes.delete()
+        return redirect("listar_importacoes")
+
+    contexto = {
+        "lote_importacao": lote_importacao,
+        "origem_importacao": origem_importacao,
+        "resumo": resumo,
+        "movimentacoes": movimentacoes,
+    }
+
+    return render(request, "core/excluir_importacao.html", contexto)
 
 
 @user_passes_test(usuario_pode_gerenciar_usuarios, login_url="dashboard")
