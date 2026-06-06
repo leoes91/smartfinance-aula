@@ -55,3 +55,11 @@ def dashboard(request):
     }
 
     return render(request, "core/dashboard.html", contexto)
+def listar_movimentacoes(request):
+    movimentacoes = Movimentacao.objects.all().order_by("-data", "-id")
+
+    contexto = {
+        "movimentacoes": movimentacoes,
+    }
+
+    return render(request, "core/listar_movimentacoes.html", contexto)
