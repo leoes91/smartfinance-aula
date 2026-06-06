@@ -37,3 +37,7 @@ def calcular_financas(request):
     }
 
     return render(request, "core/calcular_financas.html", contexto)
+
+
+def dashboard(request):
+    return render(request, "core/dashboard.html")
