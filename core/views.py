@@ -36,6 +36,25 @@ def categorias_disponiveis(usuario):
     )
 
 
+def categoria_pode_ser_gerenciada(usuario, categoria):
+    if categoria.usuario == usuario:
+        return True
+
+    if categoria.usuario is None and (usuario.is_staff or usuario.is_superuser):
+        return True
+
+    return False
+
+
+def categorias_gerenciaveis(usuario):
+    if usuario.is_staff or usuario.is_superuser:
+        return Categoria.objects.filter(
+            Q(usuario=usuario) | Q(usuario__isnull=True)
+        )
+
+    return Categoria.objects.filter(usuario=usuario)
+
+
 def obter_categoria_do_usuario(categoria_id, usuario):
     return get_object_or_404(
         categorias_disponiveis(usuario),
@@ -1381,12 +1400,11 @@ def nova_categoria(request):
         elif tipo not in ["receita", "despesa"]:
             erro = "Tipo de categoria inválido."
 
-        elif Categoria.objects.filter(
-            usuario=request.user,
+        elif categorias_disponiveis(request.user).filter(
             nome__iexact=nome.strip(),
             tipo=tipo,
         ).exists():
-            erro = "Você já possui uma categoria com esse nome e tipo."
+            erro = "Já existe uma categoria com esse nome e tipo disponível para você."
 
         else:
             Categoria.objects.create(
@@ -1407,9 +1425,8 @@ def nova_categoria(request):
 @login_required(login_url="login")
 def editar_categoria(request, categoria_id):
     categoria = get_object_or_404(
-        Categoria,
+        categorias_gerenciaveis(request.user),
         id=categoria_id,
-        usuario=request.user,
     )
 
     erro = None
@@ -1424,12 +1441,11 @@ def editar_categoria(request, categoria_id):
         elif tipo not in ["receita", "despesa"]:
             erro = "Tipo de categoria inválido."
 
-        elif Categoria.objects.filter(
-            usuario=request.user,
+        elif categorias_disponiveis(request.user).filter(
             nome__iexact=nome.strip(),
             tipo=tipo,
         ).exclude(id=categoria.id).exists():
-            erro = "Você já possui outra categoria com esse nome e tipo."
+            erro = "Já existe outra categoria com esse nome e tipo disponível para você."
 
         else:
             categoria.nome = nome.strip()
@@ -1449,13 +1465,14 @@ def editar_categoria(request, categoria_id):
 @login_required(login_url="login")
 def excluir_categoria(request, categoria_id):
     categoria = get_object_or_404(
-        Categoria,
+        categorias_gerenciaveis(request.user),
         id=categoria_id,
-        usuario=request.user,
     )
 
+    if not categoria_pode_ser_gerenciada(request.user, categoria):
+        return redirect("listar_categorias")
+
     movimentacoes_vinculadas = Movimentacao.objects.filter(
-        usuario=request.user,
         categoria=categoria,
     ).count()
 

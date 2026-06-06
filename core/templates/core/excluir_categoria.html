@@ -15,6 +15,13 @@
 
         <p><strong>Categoria:</strong> {{ categoria.nome }}</p>
         <p><strong>Tipo:</strong> {{ categoria.get_tipo_display }}</p>
+
+        {% if categoria.usuario %}
+            <p><strong>Origem:</strong> Minha categoria</p>
+        {% else %}
+            <p><strong>Origem:</strong> Categoria do sistema</p>
+        {% endif %}
+
         <p><strong>Movimentações vinculadas:</strong> {{ movimentacoes_vinculadas }}</p>
 
         <form method="post">
