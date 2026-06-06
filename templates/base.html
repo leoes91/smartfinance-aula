@@ -27,6 +27,28 @@
             background-color: #e9ecef;
         }
 
+        .sidebar-section-title {
+            font-size: 12px;
+            color: #6c757d;
+            text-transform: uppercase;
+            margin-top: 14px;
+            margin-bottom: 6px;
+            font-weight: 700;
+        }
+
+        .sidebar-submenu {
+            margin-left: 10px;
+            border-left: 2px solid #e9ecef;
+            padding-left: 10px;
+            margin-bottom: 8px;
+        }
+
+        .sidebar-submenu .nav-link {
+            font-size: 14px;
+            padding-top: 6px;
+            padding-bottom: 6px;
+        }
+
         .content-area {
             width: 100%;
         }
@@ -189,37 +211,45 @@
                         Dashboard
                     </a>
 
-                    <a class="nav-link" href="{% url 'assistente_ia' %}">
-                        Assistente IA
-                    </a>
-
                     <a class="nav-link" href="{% url 'chat_ia' %}">
-                        Chat IA
+                        Assistente IA
                     </a>
 
                     <a class="nav-link" href="{% url 'relatorios' %}">
                         Relatórios
                     </a>
 
-                    <a class="nav-link" href="{% url 'listar_movimentacoes' %}">
+                    <div class="sidebar-section-title">
                         Movimentações
-                    </a>
+                    </div>
 
-                    <a class="nav-link" href="{% url 'nova_movimentacao' %}">
-                        Nova Movimentação
-                    </a>
+                    <div class="sidebar-submenu">
+                        <a class="nav-link" href="{% url 'listar_movimentacoes' %}">
+                            Listar
+                        </a>
+
+                        <a class="nav-link" href="{% url 'nova_movimentacao' %}">
+                            Nova
+                        </a>
+                    </div>
 
                     <a class="nav-link" href="{% url 'listar_categorias' %}">
                         Categorias
                     </a>
 
-                    <a class="nav-link" href="{% url 'importar_movimentacoes' %}">
+                    <div class="sidebar-section-title">
                         Importar
-                    </a>
+                    </div>
 
-                    <a class="nav-link" href="{% url 'listar_importacoes' %}">
-                        Importações
-                    </a>
+                    <div class="sidebar-submenu">
+                        <a class="nav-link" href="{% url 'importar_movimentacoes' %}">
+                            Novo arquivo
+                        </a>
+
+                        <a class="nav-link" href="{% url 'listar_importacoes' %}">
+                            Histórico
+                        </a>
+                    </div>
 
                     <a class="nav-link" href="{% url 'exportar_movimentacoes_csv' %}">
                         Exportar Tudo
