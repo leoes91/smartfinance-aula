@@ -55,7 +55,12 @@
         </select>
     </form>
 </div>
-
+{% if status_caixa %}
+    <div class="alert alert-{{ classe_bootstrap }} shadow-sm">
+        <strong>Status do caixa:</strong> {{ status_caixa }} —
+        {{ mensagem_status_caixa }}
+    </div>
+{% endif %}
 <div class="row g-3">
     <div class="col-md-4">
         <div class="card shadow-sm">

@@ -17,6 +17,12 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 
 from .models import Movimentacao, Categoria
+from .services.finance_engine import (
+    calcular_resumo_financeiro,
+    calcular_saldo_simples,
+    classificar_saldo,
+    validar_despesa_com_saldo,
+)
 
 
 def usuario_pode_gerenciar_usuarios(user):
