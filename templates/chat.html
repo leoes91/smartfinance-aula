@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Assistente IA - SmartFinance AI{% endblock %}
+
+{% block content %}
+<div class="topbar">
+    <div>
+        <h1 class="page-title">
+            <i class="fa-solid fa-robot"></i> Assistente Financeiro IA
+        </h1>
+        <p class="page-subtitle">Converse com a API e registre transações automaticamente.</p>
+    </div>
+</div>
+
+<div class="card chat-container full-chat">
+    <div class="chat-messages" id="chat-messages">
+        <div class="message msg-ai">
+            <strong>Agente Financeiro IA</strong><br>
+            Olá. Eu sou o assistente do SmartFinance AI. Posso registrar receitas e despesas para você.
+        </div>
+    </div>
+
+    <div class="chat-input-area">
+        <input type="text" id="chat-input" class="chat-input" placeholder="Ex: Gastei 80 no ifood ontem">
+        <button onclick="sendMessage()" class="btn-primary">
+            <i class="fa-solid fa-paper-plane"></i> Enviar
+        </button>
+    </div>
+</div>
+
+<script>
+function sendMessage() {
+    const input = document.getElementById("chat-input");
+    const msg = input.value.trim();
+
+    if (!msg) {
+        return;
+    }
+
+    const chatBox = document.getElementById("chat-messages");
+
+    chatBox.innerHTML += `
+        <div class="message msg-user">
+            <strong>Você</strong><br>${msg}
+        </div>
+    `;
+
+    input.value = "";
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    const formData = new FormData();
+    formData.append("message", msg);
+    formData.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+
+    fetch("{% url 'intelligence:chat_api' %}", {
+        method: "POST",
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        chatBox.innerHTML += `
+            <div class="message msg-ai">
+                <strong>Agente Financeiro IA</strong><br>${data.reply}
+            </div>
+        `;
+
+        chatBox.scrollTop = chatBox.scrollHeight;
+    })
+    .catch(() => {
+        chatBox.innerHTML += `
+            <div class="message msg-ai">
+                <strong>Agente Financeiro IA</strong><br>Erro ao chamar a API.
+            </div>
+        `;
+    });
+}
+
+document.getElementById("chat-input").addEventListener("keypress", function (event) {
+    if (event.key === "Enter") {
+        sendMessage();
+    }
+});
+</script>
+{% endblock %}

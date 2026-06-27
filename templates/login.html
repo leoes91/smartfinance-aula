@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Login - SmartFinance AI{% endblock %}
+
+{% block login_content %}
+<div class="login-container">
+    <div class="login-card">
+        <div class="login-logo">
+            <i class="fa-solid fa-chart-pie"></i>
+        </div>
+
+        <h1>SmartFinance AI</h1>
+        <p>Acesse sua plataforma financeira inteligente.</p>
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="login-error">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <form method="POST" action="{% url 'users:login' %}">
+            {% csrf_token %}
+
+            <div class="form-group">
+                <label for="username">Usuário</label>
+                <input type="text" id="username" name="username" class="form-control" required placeholder="Digite seu usuário">
+            </div>
+
+            <div class="form-group">
+                <label for="password">Senha</label>
+                <input type="password" id="password" name="password" class="form-control" required placeholder="Digite sua senha">
+            </div>
+
+            <button type="submit" class="btn-primary full-width">Entrar</button>
+        </form>
+
+        <div class="auth-link">
+            Ainda não tem conta?
+            <a href="{% url 'users:register' %}">Cadastre-se</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

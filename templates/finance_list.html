@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}Gestão Financeira - SmartFinance AI{% endblock %}
+
+{% block content %}
+<div class="topbar">
+    <div>
+        <h1 class="page-title">Gestão Financeira</h1>
+        <p class="page-subtitle">Controle suas receitas, despesas e lançamentos por IA.</p>
+    </div>
+
+    <a href="{% url 'finance:add' %}" class="btn-primary">
+        <i class="fa-solid fa-plus"></i> Nova Transação
+    </a>
+</div>
+
+<div class="grid-metrics compact">
+    <div class="card metric-card">
+        <span class="metric-title">Saldo</span>
+        <span class="metric-value {% if balance >= 0 %}text-green{% else %}text-red{% endif %}">
+            R$ {{ balance|floatformat:2 }}
+        </span>
+    </div>
+
+    <div class="card metric-card">
+        <span class="metric-title">Receitas</span>
+        <span class="metric-value text-green">R$ {{ total_income|floatformat:2 }}</span>
+    </div>
+
+    <div class="card metric-card">
+        <span class="metric-title">Despesas</span>
+        <span class="metric-value text-red">R$ {{ total_expense|floatformat:2 }}</span>
+    </div>
+</div>
+
+<div class="finance-grid">
+    <div class="card table-card">
+        <h3 class="section-title">Últimas Transações</h3>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Data</th>
+                        <th>Descrição</th>
+                        <th>Categoria</th>
+                        <th>Tipo</th>
+                        <th>Valor</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tx in transactions %}
+                        <tr>
+                            <td>{{ tx.date|date:"d/m/Y" }}</td>
+                            <td>{{ tx.description }}</td>
+                            <td>{{ tx.category }}</td>
+                            <td>
+                                {% if tx.type == "receita" %}
+                                    <span class="badge badge-income">Receita</span>
+                                {% else %}
+                                    <span class="badge badge-expense">Despesa</span>
+                                {% endif %}
+                            </td>
+                            <td class="{% if tx.type == 'receita' %}text-green{% else %}text-red{% endif %}">
+                                R$ {{ tx.amount|floatformat:2 }}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="5" class="empty-table">
+                                Nenhuma transação registrada ainda.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card chat-container">
+        <div class="chat-header">
+            <h3>
+                <i class="fa-solid fa-robot"></i> Agente Financeiro IA
+            </h3>
+            <span>API interna</span>
+        </div>
+
+        <div class="chat-messages" id="chat-messages">
+            <div class="message msg-ai">
+                <strong>Agente IA</strong><br>
+                Olá. Posso registrar lançamentos para você. Exemplo: "Gastei 50 no mercado".
+            </div>
+        </div>
+
+        <div class="chat-input-area">
+            <input type="text" id="chat-input" class="chat-input" placeholder="Ex: recebi 3000 de salário">
+            <button onclick="sendMessage()" class="btn-primary square-btn">
+                <i class="fa-solid fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+function sendMessage() {
+    const input = document.getElementById("chat-input");
+    const msg = input.value.trim();
+
+    if (!msg) {
+        return;
+    }
+
+    const chatBox = document.getElementById("chat-messages");
+
+    chatBox.innerHTML += `
+        <div class="message msg-user">
+            <strong>Você</strong><br>${msg}
+        </div>
+    `;
+
+    input.value = "";
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    const formData = new FormData();
+    formData.append("message", msg);
+    formData.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+
+    fetch("{% url 'intelligence:chat_api' %}", {
+        method: "POST",
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        chatBox.innerHTML += `
+            <div class="message msg-ai">
+                <strong>Agente IA</strong><br>${data.reply}
+            </div>
+        `;
+
+        chatBox.scrollTop = chatBox.scrollHeight;
+
+        if (data.reply.includes("Lançamento feito") || data.reply.includes("Registrei")) {
+            setTimeout(() => {
+                window.location.reload();
+            }, 1200);
+        }
+    })
+    .catch(() => {
+        chatBox.innerHTML += `
+            <div class="message msg-ai">
+                <strong>Agente IA</strong><br>Erro ao chamar a API.
+            </div>
+        `;
+    });
+}
+
+document.getElementById("chat-input").addEventListener("keypress", function (event) {
+    if (event.key === "Enter") {
+        sendMessage();
+    }
+});
+</script>
+{% endblock %}

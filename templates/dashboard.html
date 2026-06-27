@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - SmartFinance AI{% endblock %}
+
+{% block content %}
+<div class="topbar">
+    <div>
+        <h1 class="page-title">Bem-vindo, {{ request.user.username|title }}</h1>
+        <p class="page-subtitle">Resumo financeiro pessoal e familiar.</p>
+    </div>
+
+    <a href="{% url 'finance:add' %}" class="btn-primary">
+        <i class="fa-solid fa-plus"></i> Nova Transação
+    </a>
+</div>
+
+<div class="grid-metrics">
+    <div class="card metric-card">
+        <span class="metric-title">Saldo Atual</span>
+        <span class="metric-value {% if current_balance >= 0 %}text-green{% else %}text-red{% endif %}">
+            R$ {{ current_balance|floatformat:2 }}
+        </span>
+    </div>
+
+    <div class="card metric-card">
+        <span class="metric-title">Receitas</span>
+        <span class="metric-value text-green">R$ {{ total_income|floatformat:2 }}</span>
+    </div>
+
+    <div class="card metric-card">
+        <span class="metric-title">Despesas</span>
+        <span class="metric-value text-red">R$ {{ total_expense|floatformat:2 }}</span>
+    </div>
+
+    <div class="card metric-card insight-card">
+        <span class="metric-title">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Insight da IA
+        </span>
+        <span class="insight-text" id="ai-insight">Analisando suas finanças...</span>
+    </div>
+</div>
+
+<div class="dashboard-grid">
+    <div class="card">
+        <h3 class="section-title">Fluxo de Caixa</h3>
+        <canvas id="cashflowChart"></canvas>
+    </div>
+
+    <div class="card">
+        <h3 class="section-title">Despesas por Categoria</h3>
+        <canvas id="categoryChart"></canvas>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="section-title">Últimas Transações</h3>
+        <a href="{% url 'finance:list' %}" class="link-action">Ver todas</a>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Descrição</th>
+                    <th>Categoria</th>
+                    <th>Tipo</th>
+                    <th>Valor</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for tx in recent_transactions %}
+                    <tr>
+                        <td>{{ tx.date|date:"d/m/Y" }}</td>
+                        <td>{{ tx.description }}</td>
+                        <td>{{ tx.category }}</td>
+                        <td>
+                            {% if tx.type == "receita" %}
+                                <span class="badge badge-income">Receita</span>
+                            {% else %}
+                                <span class="badge badge-expense">Despesa</span>
+                            {% endif %}
+                        </td>
+                        <td class="{% if tx.type == 'receita' %}text-green{% else %}text-red{% endif %}">
+                            R$ {{ tx.amount|floatformat:2 }}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="5" class="empty-table">
+                            Nenhuma transação registrada ainda.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+const cashflowLabels = {{ cashflow_labels|safe }};
+const cashflowValues = {{ cashflow_values|safe }};
+const categoryLabels = {{ category_labels|safe }};
+const categoryValues = {{ category_values|safe }};
+
+new Chart(document.getElementById("cashflowChart"), {
+    type: "line",
+    data: {
+        labels: cashflowLabels,
+        datasets: [{
+            label: "Saldo",
+            data: cashflowValues,
+            borderColor: "#10b981",
+            backgroundColor: "rgba(16, 185, 129, 0.12)",
+            tension: 0.35,
+            fill: true
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                labels: { color: "#ffffff" }
+            }
+        },
+        scales: {
+            x: {
+                ticks: { color: "#8b8b93" },
+                grid: { color: "#2a2a35" }
+            },
+            y: {
+                ticks: { color: "#8b8b93" },
+                grid: { color: "#2a2a35" }
+            }
+        }
+    }
+});
+
+new Chart(document.getElementById("categoryChart"), {
+    type: "doughnut",
+    data: {
+        labels: categoryLabels,
+        datasets: [{
+            data: categoryValues,
+            backgroundColor: ["#4f46e5", "#9333ea", "#10b981", "#ef4444", "#f59e0b", "#06b6d4"],
+            borderWidth: 0
+        }]
+    },
+    options: {
+        responsive: true,
+        cutout: "70%",
+        plugins: {
+            legend: {
+                position: "bottom",
+                labels: { color: "#ffffff" }
+            }
+        }
+    }
+});
+
+fetch("{% url 'dashboard:insight' %}")
+    .then(response => response.json())
+    .then(data => {
+        document.getElementById("ai-insight").innerText = data.insight;
+    })
+    .catch(() => {
+        document.getElementById("ai-insight").innerText = "Insight indisponível no momento.";
+    });
+</script>
+{% endblock %}

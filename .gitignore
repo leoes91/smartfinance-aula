@@ -1,26 +1,45 @@
-# Ambiente virtual
-.venv/
-
-# Cache Python
+# Python / Django
 __pycache__/
-*.pyc
+*.py[cod]
 *.pyo
 *.pyd
 
-# Banco local com dados pessoais
+# Ambiente virtual
+.venv/
+venv/
+
+# Banco local
 db.sqlite3
 *.sqlite3
 
-# Arquivos financeiros pessoais
-*.pdf
-*.ofx
-*.qif
-*.csv
-*.xls
-*.xlsx
+# Variáveis de ambiente / chaves
+.env
+.env.*
 
-# Pastas de extratos/faturas/importações
-faturas/
+# Uploads / arquivos sensíveis
 extratos/
-uploads/
-media/importacoes/
+Apostilas/
+*.pdf
+*.csv
+*.xlsx
+*.xls
+*.zip
+*.ps1
+
+# Backups e pacotes gerados
+.backup*/
+.backup_*/
+*_BACKUP_*.sqlite3
+ARQUIVOS_REFERENCIA/
+SmartFinance_AI_ATUALIZACAO_LOGICA_AVANCADA/
+SmartFinance_SalaAula_Completo_Ate_API/
+SmartFinance_API_Menus_Config/
+
+# Sistema / editor
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

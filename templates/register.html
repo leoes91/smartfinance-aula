@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Cadastro - SmartFinance AI{% endblock %}
+
+{% block login_content %}
+<div class="login-container">
+    <div class="login-card">
+        <div class="login-logo">
+            <i class="fa-solid fa-user-plus"></i>
+        </div>
+
+        <h1>Criar conta</h1>
+        <p>Comece a organizar suas finanças.</p>
+
+        {% if form.errors %}
+            <div class="login-error left">
+                {% for field in form %}
+                    {% for error in field.errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                {% endfor %}
+
+                {% for error in form.non_field_errors %}
+                    <p>{{ error }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <form method="POST" action="{% url 'users:register' %}">
+            {% csrf_token %}
+
+            {% for field in form %}
+                <div class="form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+            {% endfor %}
+
+            <button type="submit" class="btn-primary full-width">Cadastrar</button>
+        </form>
+
+        <div class="auth-link">
+            Já tem conta?
+            <a href="{% url 'users:login' %}">Entrar</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
